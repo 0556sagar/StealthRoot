@@ -1,5 +1,6 @@
 package com.sagar.stealthroot
 
+import android.os.Process
 import android.util.Log
 import com.sagar.stealthroot.config.HiderConfig
 import com.sagar.stealthroot.config.Prefs
@@ -10,18 +11,6 @@ import com.sagar.stealthroot.hooks.PackageHider
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 
-/**
- * Modern Xposed API (libxposed API 102 / LSPosed 2.x) entry point, registered
- * via META-INF/xposed/java_init.list (NOT assets/xposed_init - that's the
- * legacy loader's mechanism and this class doesn't implement the legacy
- * interfaces). Do no real work before onPackageLoaded() is called - the
- * framework calls attachFramework() first and expects modules not to touch
- * anything before the lifecycle actually starts.
- *
- * Which apps this runs for at all is controlled by YOU, in LSPosed Manager ->
- * Modules -> StealthRoot -> Scope. Everything in here only ever executes
- * inside a process you explicitly ticked.
- */
 class StealthRootModule : XposedModule() {
 
     override fun onPackageLoaded(param: PackageLoadedParam) {
@@ -30,12 +19,16 @@ class StealthRootModule : XposedModule() {
         val packageName = param.packageName
         if (packageName == HiderConfig.MODULE_PACKAGE_NAME) return
 
+        if (Process.myUid() % 100000 < 10000) return
+
         val config = try {
-            Prefs.load(packageName)
+            val remotePrefs = getRemotePreferences(HiderConfig.PREFS_NAME)
+            Prefs.readFrom(remotePrefs)
         } catch (t: Throwable) {
-            log(Log.WARN, "StealthRoot", "could not read settings while loading $packageName, skipping", t)
-            return
+            log(Log.WARN, "StealthRoot", "remote prefs unavailable for $packageName, using defaults", t)
+            HiderConfig()
         }
+
         if (!config.masterEnabled) return
 
         val effectiveHiddenPaths = buildSet {
@@ -44,7 +37,9 @@ class StealthRootModule : XposedModule() {
         }
 
         if (effectiveHiddenPaths.isNotEmpty()) {
-            guarded("file hooks") { FileHider.installHooks(this, effectiveHiddenPaths) }
+            guarded("file hooks") {
+                FileHider.installHooks(this, param.defaultClassLoader, effectiveHiddenPaths)
+            }
         }
         if (config.hideRootApps && config.hiddenPackages.isNotEmpty()) {
             guarded("package-manager hooks") {
@@ -64,7 +59,7 @@ class StealthRootModule : XposedModule() {
             "StealthRoot active in $packageName " +
                 "(su=${config.hideSuBinaries}, apps=${config.hideRootApps}, " +
                 "buildTags=${config.patchBuildTags}, mounts=${config.filterMounts}, " +
-                "paths=${effectiveHiddenPaths.size})"
+                "paths=${effectiveHiddenPaths.size}, pkgs=${config.hiddenPackages.size})"
         )
     }
 
