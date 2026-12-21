@@ -3,26 +3,22 @@ package com.sagar.stealthroot.hooks
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import com.sagar.stealthroot.config.HiderConfig
 import io.github.libxposed.api.XposedInterface
 import java.lang.reflect.Method
 
-/**
- * Makes chosen packages (Magisk, KernelSU, KernelSU Next, APatch, this module
- * itself, and anything the user adds) report as "not installed" to a hooked
- * app's PackageManager queries.
- *
- * This has to hook android.app.ApplicationPackageManager - the concrete,
- * hidden (@hide, not in the public SDK) class that actually implements
- * PackageManager - rather than the public android.content.pm.PackageManager
- * abstract class itself, because that's where the real method bodies live;
- * hooking the abstract declaration wouldn't intercept anything. That's also
- * why it's loaded by name through the target app's own classloader instead
- * of a normal import.
- */
 object PackageHider {
 
-    fun installHooks(module: XposedInterface, classLoader: ClassLoader, hiddenPackages: Set<String>) {
-        if (hiddenPackages.isEmpty()) return
+    fun installHooks(
+        module: XposedInterface,
+        classLoader: ClassLoader,
+        hiddenPackages: Set<String>,
+    ) {
+        val hidden = hiddenPackages.toMutableSet().apply {
+            add(HiderConfig.MODULE_PACKAGE_NAME)
+        }
+        if (hidden.isEmpty()) return
 
         val pmClass = try {
             Class.forName("android.app.ApplicationPackageManager", false, classLoader)
@@ -32,38 +28,113 @@ object PackageHider {
 
         for (method in pmClass.declaredMethods) {
             when (method.name) {
-                "getPackageInfo", "getApplicationInfo" -> hookSingleLookup(module, method, hiddenPackages)
-                "getInstalledPackages" -> hookList(module, method, hiddenPackages) { (it as? PackageInfo)?.packageName }
-                "getInstalledApplications" -> hookList(module, method, hiddenPackages) { (it as? ApplicationInfo)?.packageName }
+                "getPackageInfo",
+                "getPackageInfoAsUser",
+                "getApplicationInfo",
+                "getApplicationInfoAsUser",
+                "getPackageUid",
+                "getPackageUidAsUser",
+                "getPackageGids" -> hookNotInstalled(module, method, hidden)
+
+                "getLaunchIntentForPackage",
+                "getLeanbackLaunchIntentForPackage" -> hookNoIntent(module, method, hidden)
+
+                "queryIntentActivities",
+                "queryIntentServices",
+                "queryIntentReceivers",
+                "queryIntentContentProviders",
+                "resolveActivity",
+                "resolveService" -> hookFilterResolveInfo(module, method, hidden)
+
+                "getInstalledPackages" -> hookFilterList(module, method, hidden) {
+                    (it as? PackageInfo)?.packageName
+                }
+                "getInstalledApplications" -> hookFilterList(module, method, hidden) {
+                    (it as? ApplicationInfo)?.packageName
+                }
+                "getPackagesForUid" -> hookFilterPackagesForUid(module, method, hidden)
             }
         }
     }
 
-    /** getPackageInfo(String, ...) / getApplicationInfo(String, ...): throw NameNotFoundException for hidden names. */
-    private fun hookSingleLookup(module: XposedInterface, method: Method, hiddenPackages: Set<String>) {
+    private fun hookNotInstalled(
+        module: XposedInterface,
+        method: Method,
+        hidden: Set<String>,
+    ) {
         val paramTypes = method.parameterTypes
         if (paramTypes.isEmpty() || paramTypes[0] != String::class.java) return
         module.hook(method).intercept { chain ->
             val requested = chain.getArg(0) as? String
-            if (requested != null && requested in hiddenPackages) {
+            if (requested != null && requested in hidden) {
                 throw PackageManager.NameNotFoundException(requested)
             }
             chain.proceed()
         }
     }
 
-    /** getInstalledPackages(...) / getInstalledApplications(...): drop hidden entries from the returned list. */
-    private inline fun hookList(
+    private fun hookNoIntent(
         module: XposedInterface,
         method: Method,
-        hiddenPackages: Set<String>,
+        hidden: Set<String>,
+    ) {
+        val paramTypes = method.parameterTypes
+        if (paramTypes.isEmpty() || paramTypes[0] != String::class.java) return
+        module.hook(method).intercept { chain ->
+            val requested = chain.getArg(0) as? String
+            if (requested != null && requested in hidden) {
+                null
+            } else {
+                chain.proceed()
+            }
+        }
+    }
+
+    private fun hookFilterResolveInfo(
+        module: XposedInterface,
+        method: Method,
+        hidden: Set<String>,
+    ) {
+        module.hook(method).intercept { chain ->
+            when (val result = chain.proceed()) {
+                is ResolveInfo -> if (resolveInfoPackage(result) in hidden) null else result
+                is List<*> -> result.filterNot { entry ->
+                    entry is ResolveInfo && resolveInfoPackage(entry) in hidden
+                }
+                else -> result
+            }
+        }
+    }
+
+    private inline fun hookFilterList(
+        module: XposedInterface,
+        method: Method,
+        hidden: Set<String>,
         crossinline packageNameOf: (Any?) -> String?,
     ) {
         module.hook(method).intercept { chain ->
             when (val original = chain.proceed()) {
-                is List<*> -> original.filterNot { entry -> packageNameOf(entry) in hiddenPackages }
+                is List<*> -> original.filterNot { entry -> packageNameOf(entry) in hidden }
                 else -> original
             }
         }
     }
+
+    private fun hookFilterPackagesForUid(
+        module: XposedInterface,
+        method: Method,
+        hidden: Set<String>,
+    ) {
+        module.hook(method).intercept { chain ->
+            @Suppress("UNCHECKED_CAST")
+            val original = chain.proceed() as Array<String>? ?: return@intercept null
+            val filtered = original.filterNot { it in hidden }.toTypedArray()
+            if (filtered.isEmpty()) null else filtered
+        }
+    }
+
+    private fun resolveInfoPackage(info: ResolveInfo): String? =
+        info.activityInfo?.packageName
+            ?: info.serviceInfo?.packageName
+            ?: info.providerInfo?.packageName
 }
