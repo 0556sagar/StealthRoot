@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StealthRoot</string>
+    <string name="module_description">Hides root (su / Magisk / KernelSU / APatch) and chosen root-directory folders from apps you pick in LSPosed.</string>
+    <string name="about_title">About</string>
+
+    <string name="status_setup_hint">Setup: open LSPosed Manager → Modules → StealthRoot, enable it, tick the apps you want it to hide root from under Scope, then force-stop or reboot those apps. (Live status here needs the separate libxposed/service listener - not wired up yet, see README.)</string>
+
+    <string name="section_master">Master switch</string>
+    <string name="master_switch_label">Enable StealthRoot</string>
+    <string name="master_switch_hint">Turns every hook below on or off at once. Which apps are affected is set in LSPosed Manager → Modules → StealthRoot → Scope, not here.</string>
+
+    <string name="section_features">What to hide</string>
+    <string name="feature_su_binaries">Hide su binaries</string>
+    <string name="feature_su_binaries_hint">su / busybox paths under /system, /sbin, /data/local, /vendor, …</string>
+    <string name="feature_root_apps">Hide root manager apps</string>
+    <string name="feature_root_apps_hint">Magisk, KernelSU, KernelSU Next, APatch (and this module itself) disappear from package queries.</string>
+    <string name="feature_build_tags">Patch Build.TAGS / fingerprint</string>
+    <string name="feature_build_tags_hint">Best effort - makes Build.TAGS report \"release-keys\" instead of \"test-keys\".</string>
+    <string name="feature_mounts">Filter /proc/mounts output</string>
+    <string name="feature_mounts_hint">Hides magisk/overlay/su lines when a target app reads mount info as text.</string>
+
+    <string name="section_packages">Hidden packages</string>
+    <string name="section_packages_hint">Package names that should report as \"not installed\" to selected apps. Common root-manager packages are pre-filled - add your own below.</string>
+    <string name="add_package_hint">Package name, e.g. com.topjohnwu.magisk</string>
+
+    <string name="section_paths">Hidden folders / paths</string>
+    <string name="section_paths_hint">Any file or folder path a selected app should never be able to see or read. Great for /data/adb, custom Magisk module folders, stray recovery or busybox dirs, etc.</string>
+    <string name="add_path_hint">Absolute path, e.g. /data/adb/modules</string>
+
+    <string name="action_add">Add</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_reset_defaults">Reset to defaults</string>
+    <string name="action_about">About</string>
+
+    <string name="toast_invalid_package">That doesn\'t look like a package name</string>
+    <string name="toast_invalid_path">Path must start with /</string>
+    <string name="toast_already_present">Already on the list</string>
+
+    <string name="about_body">StealthRoot is an LSPosed module built on the Modern Xposed API (libxposed API 102). It hooks su-binary checks, PackageManager app lookups and java.io.File folder access for the apps you choose in LSPosed Manager, and optionally patches Build.TAGS and filters /proc/mounts output.\n\nLimitations: Java-level hooking cannot hide anything from native code that calls open()/stat()/access() directly or reads /proc via raw syscalls - that needs a kernel/Zygisk-side component (systemless hosts-style hiding), which is a good next project. This module hides you from the common Java-level checks that most apps, including most banking and game-anti-cheat SDKs, actually use.\n\nUse this only on your own device, for apps you choose. Don\'t use it to defraud a service or evade a ban on someone else\'s system - that\'s on you, not this code.</string>
+</resources>
