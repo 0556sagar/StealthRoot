@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="stealth_primary">#2E7D5B</color>
+    <color name="stealth_primary_dark">#1B5E42</color>
+    <color name="stealth_accent">#80CBC4</color>
+    <color name="stealth_bg">#121212</color>
+    <color name="stealth_surface">#1E1E1E</color>
+    <color name="stealth_on_surface">#ECECEC</color>
+</resources>
