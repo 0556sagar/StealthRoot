@@ -1,0 +1,68 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.sagar.stealthroot"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.sagar.stealthroot"
+        minSdk = 27        // Android 8.1 - same floor LSPosed/HideMyDevice-style modules target
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        debug {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        viewBinding = true
+    }
+
+    // Modern Xposed API's java_init.list / module.prop / scope.list live under
+    // src/main/resources/META-INF/xposed/ and must land at the APK root, not
+    // inside assets/ or classes.dex - this wires that up explicitly in case the
+    // AGP version in use doesn't auto-package src/main/resources for app modules.
+    sourceSets {
+        getByName("main") {
+            resources.srcDirs("src/main/resources")
+        }
+    }
+}
+
+dependencies {
+    // --- Modern Xposed API (libxposed), API 102 - this is what "LSPosed latest
+    // API 102" refers to: the entry point + hook mechanism. compileOnly because
+    // the real implementation is provided by the LSPosed framework on-device,
+    // never bundled into the APK.
+    compileOnly("io.github.libxposed:api:102.0.0")
+
+    // --- Legacy de.robv.android.xposed API, used ONLY for the XSharedPreferences
+    // class (still supported under LSPosed 2.x per the framework's own compat
+    // table). This lets the module share its on/off settings with hooked
+    // processes without needing the newer, less battle-tested Remote
+    // Preferences service call. Also compileOnly - never bundled.
+    compileOnly("de.robv.android.xposed:api:82")
+
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+}
