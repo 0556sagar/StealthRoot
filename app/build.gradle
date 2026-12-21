@@ -17,11 +17,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
+            minifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
-            isMinifyEnabled = false
+            minifyEnabled = false
         }
     }
 
@@ -50,7 +50,7 @@ android {
 dependencies {
     // --- Modern Xposed API (libxposed), API 102 - this is what "LSPosed latest
     // API 102" refers to: the entry point + hook mechanism. compileOnly because
-    // the real implementation is provided by the LSPosed framework on-device,
+    // the real implementation is provided by the LSPosed framework on device,
     // never bundled into the APK.
     compileOnly("io.github.libxposed:api:102.0.0")
 
