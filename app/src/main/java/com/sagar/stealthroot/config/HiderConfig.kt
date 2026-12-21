@@ -1,11 +1,5 @@
 package com.sagar.stealthroot.config
 
-/**
- * One snapshot of StealthRoot's settings. The UI (module process) and the
- * hook layer (every hooked target-app process) both build this same shape
- * from the same defaults, so there is exactly one place that defines what
- * "default" means.
- */
 data class HiderConfig(
     val masterEnabled: Boolean = true,
     val hideSuBinaries: Boolean = true,
@@ -19,46 +13,53 @@ data class HiderConfig(
         const val MODULE_PACKAGE_NAME = "com.sagar.stealthroot"
         const val PREFS_NAME = "stealth_root_prefs"
 
-        /**
-         * su / busybox locations checked by most root-detection libraries
-         * (RootBeer and similar all ship lists very close to this one).
-         */
         val SU_BINARY_PATHS: Set<String> = setOf(
             "/system/bin/su",
             "/system/xbin/su",
             "/sbin/su",
+            "/su/bin/su",
+            "/vendor/bin/su",
             "/system/sd/xbin/su",
             "/system/bin/failsafe/su",
-            "/system/bin/.ext/.su",
             "/data/local/su",
             "/data/local/bin/su",
             "/data/local/xbin/su",
-            "/su/bin/su",
+            "/system/xbin/daemonsu",
+            "/system/xbin/sugote",
             "/system/xbin/busybox",
-            "/system/bin/magisk",
+            "/data/adb/magisk",
+            "/data/adb/ksu",
+            "/data/adb/ap",
         )
 
-        /**
-         * Package names that should report as "not installed" to a hooked
-         * app. Root-manager package names change across forks and versions -
-         * add/remove freely from StealthRoot's own UI, this is only the
-         * starting point.
-         */
         val DEFAULT_HIDDEN_PACKAGES: Set<String> = setOf(
             "com.topjohnwu.magisk",
+            "io.github.huskydg.magisk",
             "me.weishu.kernelsu",
             "com.rifsxd.ksunext",
             "me.bmax.apatch",
-            MODULE_PACKAGE_NAME,
+            "eu.chainfire.supersu",
+            "com.koushikdutta.superuser",
+            "com.noshufou.android.su",
+            "com.thirdparty.superuser",
+            "com.yellowes.su",
+            "com.kingroot.kinguser",
+            "com.kingo.root",
+            "com.zhiqupk.root.global",
+            "com.alephzain.framaroot",
+            "com.saurik.substrate",
+            "de.robv.android.xposed.installer",
+            "org.meowcat.edxposed.manager",
+            "org.lsposed.manager",
+            "io.github.lsposed.manager",
+            "stericson.busybox",
+            "com.sagar.stealthroot",
         )
 
-        /** Common root/Magisk-related directories, beyond su binaries themselves. */
         val DEFAULT_HIDDEN_PATHS: Set<String> = setOf(
-            "/data/adb",
-            "/data/adb/magisk",
             "/data/adb/modules",
-            "/data/adb/ksu",
             "/sbin/.magisk",
+            "/debug_ramdisk/.magisk",
         )
     }
 }
