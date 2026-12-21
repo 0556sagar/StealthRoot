@@ -22,7 +22,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        config = Prefs.loadLocal(this)
+        config = Prefs.load(this)
         renderAll()
 
         binding.masterSwitch.setOnCheckedChangeListener { _, checked -> update { it.copy(masterEnabled = checked) } }
