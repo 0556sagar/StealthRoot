@@ -1,5 +1,6 @@
 package com.sagar.stealthroot
 
+import android.util.Log
 import com.sagar.stealthroot.config.HiderConfig
 import com.sagar.stealthroot.config.Prefs
 import com.sagar.stealthroot.hooks.BuildPropHider
@@ -32,7 +33,7 @@ class StealthRootModule : XposedModule() {
         val config = try {
             Prefs.load(packageName)
         } catch (t: Throwable) {
-            log("StealthRoot: could not read settings while loading $packageName, skipping", t)
+            log(Log.WARN, "StealthRoot", "could not read settings while loading $packageName, skipping", t)
             return
         }
         if (!config.masterEnabled) return
@@ -58,6 +59,8 @@ class StealthRootModule : XposedModule() {
         }
 
         log(
+            Log.INFO,
+            "StealthRoot",
             "StealthRoot active in $packageName " +
                 "(su=${config.hideSuBinaries}, apps=${config.hideRootApps}, " +
                 "buildTags=${config.patchBuildTags}, mounts=${config.filterMounts}, " +
@@ -69,7 +72,7 @@ class StealthRootModule : XposedModule() {
         try {
             block()
         } catch (t: Throwable) {
-            log("StealthRoot: $what failed to install", t)
+            log(Log.ERROR, "StealthRoot", "$what failed to install", t)
         }
     }
 }
