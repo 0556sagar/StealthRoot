@@ -1,0 +1,5 @@
+# StealthRoot has no fixed scope - it's meant to be applied, per app, to
+# whichever apps YOU pick in LSPosed Manager -> Modules -> StealthRoot -> scope
+# (banking apps, games with root checks, work-profile apps, etc). Leave this
+# file empty unless you want specific packages pre-ticked by default, e.g.:
+# com.example.somebankapp
