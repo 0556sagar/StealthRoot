@@ -6,8 +6,14 @@ data class HiderConfig(
     val hideRootApps: Boolean = true,
     val patchBuildTags: Boolean = false,
     val filterMounts: Boolean = false,
+    val hideRecoveryPaths: Boolean = true,
+    val hideNonStandardSdcard: Boolean = false,
+    val hideNonStandardAndroidSubfolders: Boolean = true,
+    val hideLocalTmp: Boolean = true,
+    val hidePty: Boolean = false,
     val hiddenPackages: Set<String> = DEFAULT_HIDDEN_PACKAGES,
     val hiddenPaths: Set<String> = DEFAULT_HIDDEN_PATHS,
+    val allowedSdcardFolders: Set<String> = emptySet(),
 ) {
     companion object {
         const val MODULE_PACKAGE_NAME = "com.sagar.stealthroot"
@@ -61,5 +67,29 @@ data class HiderConfig(
             "/sbin/.magisk",
             "/debug_ramdisk/.magisk",
         )
+
+        /**
+         * Maps a [HiderConfig] onto the [HideRules] engine [com.sagar.stealthroot.hooks.FileHider] runs:
+         * su-binary paths (if enabled) and custom paths are always fixed matches; when root-app hiding
+         * is also on, every hidden package's on-disk folders are folded in too, so hiding an app and
+         * hiding its files stay in sync instead of needing to be configured twice.
+         */
+        fun buildHideRules(config: HiderConfig): HideRules {
+            val fixedPaths = buildSet {
+                if (config.hideSuBinaries) addAll(SU_BINARY_PATHS)
+                addAll(config.hiddenPaths)
+            }
+            val appPaths = if (config.hideRootApps) config.hiddenPackages else emptySet()
+            return HideRules(
+                fixedPaths = fixedPaths,
+                hideRecovery = config.hideRecoveryPaths,
+                hideNonStandardSdcard = config.hideNonStandardSdcard,
+                allowedSdcardFolders = config.allowedSdcardFolders,
+                hideNonStandardAndroidSubfolders = config.hideNonStandardAndroidSubfolders,
+                hideLocalTmp = config.hideLocalTmp,
+                hidePty = config.hidePty,
+                hiddenApps = appPaths,
+            )
+        }
     }
 }
