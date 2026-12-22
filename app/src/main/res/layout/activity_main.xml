@@ -57,7 +57,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Feature toggles -->
+        <!-- Root / app feature toggles -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -119,6 +119,122 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Folder / path rules (ported from RootFileHider's HideRules engine) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textStyle="bold"
+            android:textColor="@color/stealth_on_surface"
+            android:text="@string/section_folder_rules" />
+        <TextView style="@style/HintText" android:text="@string/section_folder_rules_hint" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp"
+            app:cardBackgroundColor="@color/stealth_surface"
+            app:cardCornerRadius="16dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchRecovery"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_recovery"
+                    android:textColor="@color/stealth_on_surface" />
+                <TextView style="@style/HintText" android:text="@string/feature_recovery_hint" />
+
+                <View style="@style/Divider" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchSdcardNonStd"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_sdcard_nonstd"
+                    android:textColor="@color/stealth_on_surface" />
+                <TextView style="@style/HintText" android:text="@string/feature_sdcard_nonstd_hint" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textStyle="bold"
+                    android:textSize="13sp"
+                    android:textColor="@color/stealth_on_surface"
+                    android:text="@string/section_allowed_folders" />
+                <TextView style="@style/HintText" android:text="@string/section_allowed_folders_hint" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="@string/add_folder_hint">
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/allowedFolderInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:inputType="textNoSuggestions" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/addAllowedFolderButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_gravity="center_vertical"
+                        android:text="@string/action_add" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/allowedFolderListContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+
+                <View style="@style/Divider" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchAndroidNonStd"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_android_nonstd"
+                    android:textColor="@color/stealth_on_surface" />
+                <TextView style="@style/HintText" android:text="@string/feature_android_nonstd_hint" />
+
+                <View style="@style/Divider" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchLocalTmp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_local_tmp"
+                    android:textColor="@color/stealth_on_surface" />
+                <TextView style="@style/HintText" android:text="@string/feature_local_tmp_hint" />
+
+                <View style="@style/Divider" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchPty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_pty"
+                    android:textColor="@color/stealth_on_surface" />
+                <TextView style="@style/HintText" android:text="@string/feature_pty_hint" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <!-- Hidden packages -->
         <TextView
             android:layout_width="match_parent"
@@ -128,10 +244,17 @@
             android:text="@string/section_packages" />
         <TextView style="@style/HintText" android:text="@string/section_packages_hint" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pickAppsButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/action_pick_apps" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:orientation="horizontal">
 
             <com.google.android.material.textfield.TextInputLayout
