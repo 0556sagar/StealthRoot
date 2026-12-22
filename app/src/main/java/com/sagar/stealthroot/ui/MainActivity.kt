@@ -31,8 +31,24 @@ class MainActivity : AppCompatActivity() {
         binding.switchBuildTags.setOnCheckedChangeListener { _, checked -> update { it.copy(patchBuildTags = checked) } }
         binding.switchMounts.setOnCheckedChangeListener { _, checked -> update { it.copy(filterMounts = checked) } }
 
+        binding.switchRecovery.setOnCheckedChangeListener { _, checked -> update { it.copy(hideRecoveryPaths = checked) } }
+        binding.switchSdcardNonStd.setOnCheckedChangeListener { _, checked -> update { it.copy(hideNonStandardSdcard = checked) } }
+        binding.switchAndroidNonStd.setOnCheckedChangeListener { _, checked ->
+            update { it.copy(hideNonStandardAndroidSubfolders = checked) }
+        }
+        binding.switchLocalTmp.setOnCheckedChangeListener { _, checked -> update { it.copy(hideLocalTmp = checked) } }
+        binding.switchPty.setOnCheckedChangeListener { _, checked -> update { it.copy(hidePty = checked) } }
+
         binding.addPackageButton.setOnClickListener { addPackage() }
         binding.addPathButton.setOnClickListener { addPath() }
+        binding.addAllowedFolderButton.setOnClickListener { addAllowedFolder() }
+
+        binding.pickAppsButton.setOnClickListener {
+            AppPicker.show(this, config.hiddenPackages) { picked ->
+                update { it.copy(hiddenPackages = picked) }
+                renderAll()
+            }
+        }
 
         binding.resetButton.setOnClickListener {
             config = HiderConfig()
@@ -56,11 +72,20 @@ class MainActivity : AppCompatActivity() {
         binding.switchBuildTags.isChecked = config.patchBuildTags
         binding.switchMounts.isChecked = config.filterMounts
 
+        binding.switchRecovery.isChecked = config.hideRecoveryPaths
+        binding.switchSdcardNonStd.isChecked = config.hideNonStandardSdcard
+        binding.switchAndroidNonStd.isChecked = config.hideNonStandardAndroidSubfolders
+        binding.switchLocalTmp.isChecked = config.hideLocalTmp
+        binding.switchPty.isChecked = config.hidePty
+
         renderList(binding.packageListContainer, config.hiddenPackages) { pkg ->
             update { it.copy(hiddenPackages = it.hiddenPackages - pkg) }
         }
         renderList(binding.pathListContainer, config.hiddenPaths) { path ->
             update { it.copy(hiddenPaths = it.hiddenPaths - path) }
+        }
+        renderList(binding.allowedFolderListContainer, config.allowedSdcardFolders) { folder ->
+            update { it.copy(allowedSdcardFolders = it.allowedSdcardFolders - folder) }
         }
     }
 
@@ -109,6 +134,21 @@ class MainActivity : AppCompatActivity() {
         }
         update { it.copy(hiddenPaths = it.hiddenPaths + value) }
         binding.pathInput.setText("")
+        renderAll()
+    }
+
+    private fun addAllowedFolder() {
+        val value = binding.allowedFolderInput.text?.toString()?.trim().orEmpty()
+        if (value.isEmpty() || value.contains('/')) {
+            Toast.makeText(this, R.string.toast_invalid_folder, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (config.allowedSdcardFolders.any { it.equals(value, ignoreCase = true) }) {
+            Toast.makeText(this, R.string.toast_already_present, Toast.LENGTH_SHORT).show()
+            return
+        }
+        update { it.copy(allowedSdcardFolders = it.allowedSdcardFolders + value) }
+        binding.allowedFolderInput.setText("")
         renderAll()
     }
 }
