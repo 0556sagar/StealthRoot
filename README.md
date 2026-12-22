@@ -1,6 +1,6 @@
 # StealthRoot
 
-**An LSPosed module that hides su/root, root-manager apps, and chosen folders under the root directory from the apps you pick - built on the Modern Xposed API (libxposed API 102 / LSPosed 2.x).**
+**An LSPosed module that hides su/root, root-manager apps, and chosen folders under the root directory from the apps you pick - built on the Modern Xposed API (libxposed API 101 / LSPosed 2.x).**
 
 ## Why
 
@@ -22,7 +22,7 @@ Which **apps** get any of this is chosen in **LSPosed Manager → Modules → St
 
 - Android 8.1 (API 27) or newer
 - Root: Magisk, KernelSU, KernelSU Next, or APatch (Zygisk/its equivalent enabled)
-- **LSPosed 2.x** implementing the Modern (libxposed) module API, `minApiVersion >= 101`. Frameworks that only speak the old `XposedBridge` API can't load this module - that's a hard requirement of targeting API 102, not a bug.
+- **LSPosed 2.x** implementing the Modern (libxposed) module API, `minApiVersion >= 101`. Frameworks that only speak the old `XposedBridge` API can't load this module - that's a hard requirement of targeting API 101, not a bug.
 
 ## Installation
 
@@ -66,7 +66,7 @@ Read this before relying on it for anything that matters:
 - **`Build.TAGS`/`FINGERPRINT` patch is best-effort.** If the caller's code treated the field as a compile-time constant, this patch changes nothing for that specific call site. It's a bonus layer, not a guarantee - that's also why it's off by default.
 - **Mount filtering is blunt.** It filters *every* `BufferedReader.readLine()` call in the hooked process, since there's no cheap way to know which file backs an arbitrary reader from pure Java. It won't truncate streams (see the code comment in `MountHider.kt`), but it can also strip an unrelated line of text that happens to contain a word like "magisk". Turn it on per-app, not globally.
 - **No live "is it actually loaded" indicator yet.** The Modern API no longer injects a module into its own process, so the old self-hook trick for an in-app status banner doesn't work anymore. The real fix is the separate [`libxposed/service`](https://github.com/libxposed/service) listener API - not wired up in this first version. For now, check **LSPosed Manager → Modules → StealthRoot** directly, and watch `adb logcat` for the `"StealthRoot active in …"` line this module logs per process.
-- **This is a scaffold, not a finished, device-tested module.** It's written against the documented Modern API (`io.github.libxposed:api:102.0.0`) and LSPosed 2.x's wiki, but libxposed is a genuinely new, fast-moving API family - double-check method signatures against the AAR/javadoc Gradle actually resolves, and test on a real device before trusting it with an app that matters.
+- **This is a scaffold, not a finished, device-tested module.** It's written against the documented Modern API (`io.github.libxposed:api:101.0.1`) and LSPosed 2.x's wiki, but libxposed is a genuinely new, fast-moving API family - double-check method signatures against the AAR/javadoc Gradle actually resolves, and test on a real device before trusting it with an app that matters.
 - **Root-manager package names drift.** `com.topjohnwu.magisk`, `me.weishu.kernelsu`, `com.rifsxd.ksunext`, `me.bmax.apatch` are today's common ones - verify against what you actually have installed and add/remove from the app's own list.
 - This does **not** stop an app from *successfully* gaining root if it asks for it - that grant/deny decision belongs to your root manager's own superuser prompt / deny-list. StealthRoot only hides root's *presence* from apps that merely check for it.
 
