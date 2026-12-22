@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">StealthRoot</string>
-    <string name="module_description">Hides root (su / Magisk / KernelSU / APatch) and chosen root-directory folders from apps you pick in LSPosed.</string>
+    <string name="module_description">Hides root (su / Magisk / KernelSU / APatch), chosen folders, and chosen apps - including those apps\' own files - from apps you pick in LSPosed.</string>
     <string name="about_title">About</string>
 
     <string name="status_setup_hint">Setup: open LSPosed Manager → Modules → StealthRoot, enable it, tick the apps you want it to hide root from under Scope, then force-stop or reboot those apps. (Live status here needs the separate libxposed/service listener - not wired up yet, see README.)</string>
@@ -14,15 +14,33 @@
     <string name="feature_su_binaries">Hide su binaries</string>
     <string name="feature_su_binaries_hint">su / busybox paths under /system, /sbin, /data/local, /vendor, …</string>
     <string name="feature_root_apps">Hide root manager apps</string>
-    <string name="feature_root_apps_hint">Magisk, KernelSU, KernelSU Next, APatch (and this module itself) disappear from package queries.</string>
+    <string name="feature_root_apps_hint">Magisk, KernelSU, KernelSU Next, APatch (and this module itself) disappear from package queries - and, together with the folder rules below, so do their on-disk folders.</string>
     <string name="feature_build_tags">Patch Build.TAGS / fingerprint</string>
     <string name="feature_build_tags_hint">Best effort - makes Build.TAGS report \"release-keys\" instead of \"test-keys\".</string>
     <string name="feature_mounts">Filter /proc/mounts output</string>
     <string name="feature_mounts_hint">Hides magisk/overlay/su lines when a target app reads mount info as text.</string>
 
+    <string name="section_folder_rules">Folder &amp; path rules</string>
+    <string name="section_folder_rules_hint">Broader path-visibility rules, ported from RootFileHider. These combine with the hidden-packages list below: hiding an app here also hides its data/obb/media/app folders once root-app hiding is on.</string>
+    <string name="feature_recovery">Hide custom-recovery leftovers</string>
+    <string name="feature_recovery_hint">TWRP / Fox / OrangeFox folders on /sdcard, plus /twres, /sbin/twrp, /system/bin/twrp.</string>
+    <string name="feature_sdcard_nonstd">Hide non-standard /sdcard folders</string>
+    <string name="feature_sdcard_nonstd_hint">Hides any top-level /sdcard folder that isn\'t one of the standard Android ones (DCIM, Download, Pictures, Android, …) or on your allow-list below. Off by default - can hide folders apps expect to see, so review your allow-list before enabling.</string>
+    <string name="feature_android_nonstd">Hide non-standard Android/ subfolders</string>
+    <string name="feature_android_nonstd_hint">Under /sdcard/Android, only data, media and obb are standard - anything else in that folder is hidden.</string>
+    <string name="feature_local_tmp">Hide /data/local/tmp</string>
+    <string name="feature_local_tmp_hint">Where adb push and many root scripts stage files.</string>
+    <string name="feature_pty">Hide suspicious PTYs</string>
+    <string name="feature_pty_hint">/dev/pts/&lt;n&gt; entries, as read by some shell-detection checks. Off by default since it can also hide a legitimate terminal session.</string>
+
+    <string name="section_allowed_folders">Allowed /sdcard folders</string>
+    <string name="section_allowed_folders_hint">Extra top-level /sdcard folder names that should stay visible even with the rule above on - e.g. app-specific folders like Telegram or WhatsApp. Only matters while \"Hide non-standard /sdcard folders\" is on.</string>
+    <string name="add_folder_hint">Folder name, e.g. Telegram</string>
+
     <string name="section_packages">Hidden packages</string>
-    <string name="section_packages_hint">Package names that should report as \"not installed\" to selected apps. Common root-manager packages are pre-filled - add your own below.</string>
+    <string name="section_packages_hint">Package names that should report as \"not installed\" to selected apps - and, once root-app hiding is on, whose /data and /sdcard/Android folders are hidden too. Common root-manager packages are pre-filled - add your own below, or pick from installed apps.</string>
     <string name="add_package_hint">Package name, e.g. com.topjohnwu.magisk</string>
+    <string name="action_pick_apps">Pick installed apps…</string>
 
     <string name="section_paths">Hidden folders / paths</string>
     <string name="section_paths_hint">Any file or folder path a selected app should never be able to see or read. Great for /data/adb, custom Magisk module folders, stray recovery or busybox dirs, etc.</string>
@@ -32,10 +50,18 @@
     <string name="action_remove">Remove</string>
     <string name="action_reset_defaults">Reset to defaults</string>
     <string name="action_about">About</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+
+    <string name="picker_title">Select apps to hide</string>
+    <string name="picker_search_hint">Search apps or package name</string>
+    <string name="picker_system_apps">Show system apps</string>
+    <string name="picker_empty">No apps found</string>
 
     <string name="toast_invalid_package">That doesn\'t look like a package name</string>
     <string name="toast_invalid_path">Path must start with /</string>
+    <string name="toast_invalid_folder">Enter a folder name, not a path</string>
     <string name="toast_already_present">Already on the list</string>
 
-    <string name="about_body">StealthRoot is an LSPosed module built on the Modern Xposed API (libxposed API 102). It hooks su-binary checks, PackageManager app lookups and java.io.File folder access for the apps you choose in LSPosed Manager, and optionally patches Build.TAGS and filters /proc/mounts output.\n\nLimitations: Java-level hooking cannot hide anything from native code that calls open()/stat()/access() directly or reads /proc via raw syscalls - that needs a kernel/Zygisk-side component (systemless hosts-style hiding), which is a good next project. This module hides you from the common Java-level checks that most apps, including most banking and game-anti-cheat SDKs, actually use.\n\nUse this only on your own device, for apps you choose. Don\'t use it to defraud a service or evade a ban on someone else\'s system - that\'s on you, not this code.</string>
+    <string name="about_body">StealthRoot is an LSPosed module built on the Modern Xposed API (libxposed API 102). It hooks su-binary checks, PackageManager app lookups and java.io.File folder access for the apps you choose in LSPosed Manager, and optionally patches Build.TAGS and filters /proc/mounts output.\n\nFolder rules (ported from RootFileHider) add custom-recovery, non-standard /sdcard, non-standard Android/ subfolder, /data/local/tmp and suspicious-PTY hiding, plus a rule that ties the two lists together: once root-app hiding is on, every hidden package\'s own data/obb/media/app folders are hidden the same way its PackageManager entry is - hiding an app and hiding its files is one step instead of two.\n\nLimitations: Java-level hooking cannot hide anything from native code that calls open()/stat()/access() directly or reads /proc via raw syscalls - that needs a kernel/Zygisk-side component (systemless hosts-style hiding), which is a good next project. This module hides you from the common Java-level checks that most apps, including most banking and game-anti-cheat SDKs, actually use.\n\nUse this only on your own device, for apps you choose. Don\'t use it to defraud a service or evade a ban on someone else\'s system - that\'s on you, not this code.</string>
 </resources>
