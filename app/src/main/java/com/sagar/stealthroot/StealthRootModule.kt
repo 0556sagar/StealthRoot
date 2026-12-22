@@ -31,14 +31,14 @@ class StealthRootModule : XposedModule() {
 
         if (!config.masterEnabled) return
 
-        val effectiveHiddenPaths = buildSet {
-            if (config.hideSuBinaries) addAll(HiderConfig.SU_BINARY_PATHS)
-            addAll(config.hiddenPaths)
-        }
+        // One merged rule engine drives every file/folder hook: su binaries, custom paths,
+        // recovery/sdcard/tmp/pty rules, and - when root-app hiding is also on - the on-disk
+        // folders of every hidden package, so hiding an app hides its files too.
+        val rules = HiderConfig.buildHideRules(config)
 
-        if (effectiveHiddenPaths.isNotEmpty()) {
+        if (!rules.isEmpty()) {
             guarded("file hooks") {
-                FileHider.installHooks(this, param.defaultClassLoader, effectiveHiddenPaths)
+                FileHider.installHooks(this, param.defaultClassLoader, rules)
             }
         }
         if (config.hideRootApps && config.hiddenPackages.isNotEmpty()) {
@@ -58,8 +58,10 @@ class StealthRootModule : XposedModule() {
             "StealthRoot",
             "StealthRoot active in $packageName " +
                 "(su=${config.hideSuBinaries}, apps=${config.hideRootApps}, " +
-                "buildTags=${config.patchBuildTags}, mounts=${config.filterMounts}, " +
-                "paths=${effectiveHiddenPaths.size}, pkgs=${config.hiddenPackages.size})"
+                "recovery=${config.hideRecoveryPaths}, sdcard=${config.hideNonStandardSdcard}, " +
+                "androidSub=${config.hideNonStandardAndroidSubfolders}, tmp=${config.hideLocalTmp}, " +
+                "pty=${config.hidePty}, buildTags=${config.patchBuildTags}, mounts=${config.filterMounts}, " +
+                "customPaths=${config.hiddenPaths.size}, pkgs=${config.hiddenPackages.size})"
         )
     }
 
