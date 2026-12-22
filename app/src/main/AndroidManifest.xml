@@ -17,7 +17,7 @@
         android:fullBackupContent="@xml/backup_rules">
 
         <!--
-          Legacy Xposed-loader metadata. The Modern API (libxposed 102) reads
+          Legacy Xposed-loader metadata. The Modern API (libxposed 101) reads
           META-INF/xposed/module.prop + java_init.list instead (see
           src/main/resources/META-INF/xposed/), but these two lines are kept so
           LSPosed's module list / module repositories that still scan for the
