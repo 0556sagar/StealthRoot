@@ -65,4 +65,9 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+
+    // --- Used by the "Pick installed apps" dialog (ui/AppPicker.kt) to show a
+    // searchable, scrollable list of installed apps instead of requiring exact
+    // package names to be typed in by hand.
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
 }
