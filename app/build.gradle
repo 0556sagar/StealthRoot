@@ -48,11 +48,11 @@ android {
 }
 
 dependencies {
-    // --- Modern Xposed API (libxposed), API 102 - this is what "LSPosed latest
-    // API 102" refers to: the entry point + hook mechanism. compileOnly because
+    // --- Modern Xposed API (libxposed), API 101 - this is what "LSPosed latest
+    // API 101" refers to: the entry point + hook mechanism. compileOnly because
     // the real implementation is provided by the LSPosed framework on device,
     // never bundled into the APK.
-    compileOnly("io.github.libxposed:api:102.0.0")
+    compileOnly("io.github.libxposed:api:101.0.1")
 
     // --- Legacy de.robv.android.xposed API, used ONLY for the XSharedPreferences
     // class (still supported under LSPosed 2.x per the framework's own compat
