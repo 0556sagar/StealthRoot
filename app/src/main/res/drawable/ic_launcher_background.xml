@@ -1,4 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#1B5E42" />
-</shape>
+<!-- Roadmap: "A real app icon". Dark base with a diagonal two-tone stripe for a bit of depth
+     instead of a flat solid rectangle - still simple enough to read correctly once Android
+     crops it to a circle/squircle/rounded-square adaptive-icon mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="@color/stealth_bg"
+        android:pathData="M0,0 H108 V108 H0 Z" />
+
+    <path
+        android:fillColor="@color/stealth_primary_dark"
+        android:pathData="M0,108 L108,0 L108,54 L54,108 Z" />
+
+    <path
+        android:fillColor="@color/stealth_primary"
+        android:fillAlpha="0.35"
+        android:pathData="M0,108 L54,108 L0,54 Z" />
+
+</vector>
