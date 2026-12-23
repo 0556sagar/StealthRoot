@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.sagar.stealthroot"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sagar.stealthroot"
@@ -81,7 +81,7 @@ dependencies {
     compileOnly("de.robv.android.xposed:api:82")
 
     // --- Roadmap: "libxposed/service for a real 'loaded' status indicator" (ui/StatusReporter.kt).
-    // Pinned to 101.0.0 to match compileSdk = 35 and libxposed:api:101.0.1 (102.0.0 requires compileSdk 37).
+    // Pinned to 101.0.0 to match libxposed:api:101.0.1 (requires compileSdk = 36).
     implementation("io.github.libxposed:service:101.0.0")
 
     implementation("androidx.core:core-ktx:1.13.1")
