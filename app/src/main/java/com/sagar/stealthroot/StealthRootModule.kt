@@ -53,7 +53,10 @@ class StealthRootModule : XposedModule() {
                 FileHider.installHooks(this, param.defaultClassLoader, rules)
             }
         }
-        if (config.hideRootApps && config.hiddenPackages.isNotEmpty()) {
+        // PackageHider always adds StealthRoot's own package, even when the user clears
+        // the configurable hidden-package list. Keep this tied to the existing hideRootApps
+        // feature switch, but do not require a non-empty user list.
+        if (config.hideRootApps) {
             guarded("package-manager hooks") {
                 PackageHider.installHooks(this, param.defaultClassLoader, config.hiddenPackages)
             }
