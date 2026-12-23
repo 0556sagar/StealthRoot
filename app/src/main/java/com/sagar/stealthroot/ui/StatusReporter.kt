@@ -9,26 +9,6 @@ import io.github.libxposed.service.XposedServiceHelper
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Roadmap: "libxposed/service for a real 'loaded' status indicator".
- *
- * Wraps the io.github.libxposed:service artifact, which is the Modern-API-correct way for a
- * module's OWN app to learn whether the framework currently has it loaded. Under the legacy
- * XposedBridge API, a module could just hook something in its own process and check a flag at
- * runtime; under the Modern API the module is deliberately NOT injected into its own app's
- * process any more (see the "Known issue" callouts other Modern-API modules' release notes use
- * the exact same wording for), so that trick no longer works - the framework instead pushes a
- * service connection to the module's app once it recognises it, which is what this listens for.
- *
- * IMPORTANT - verify before relying on this: this is written against the documented shape of
- * XposedServiceHelper (an OnServiceListener with onServiceBind(XposedService)/onServiceDied(),
- * and XposedService exposing frameworkName/frameworkVersion/scope), reconstructed from public
- * release notes for other Modern-API modules rather than copied from the AAR's own javadoc.
- * Double-check the exact method/property names against whatever io.github.libxposed:service
- * version Gradle actually resolves (see the dependency comment in app/build.gradle) before
- * shipping - same "scaffold, not finished" caveat the project already applies to the native
- * companion in cpp/companion.cpp.
- */
 object StatusReporter {
 
     data class Status(
@@ -70,7 +50,6 @@ object StatusReporter {
                 return
             }
             XposedServiceHelper.registerListener(
-                context.applicationContext,
                 object : XposedServiceHelper.OnServiceListener {
                     override fun onServiceBind(service: XposedService) {
                         val status = Status(
@@ -83,7 +62,7 @@ object StatusReporter {
                         notifyStatus(status)
                     }
 
-                    override fun onServiceDied() {
+                    override fun onServiceDied(service: XposedService) {
                         val status = Status(serviceConnected = false)
                         lastStatus = status
                         notifyStatus(status)
