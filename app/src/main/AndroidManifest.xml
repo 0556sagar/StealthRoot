@@ -28,6 +28,15 @@
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposedsharedprefs" android:value="true" />
 
+        <!--
+          io.github.libxposed:service (ui/StatusReporter.kt) is expected to merge in whatever
+          <provider>/<service> component it needs via its own AAR manifest at build time - no
+          manual declaration added here, since the exact component name isn't verified against
+          the resolved artifact version (see the dependency comment in app/build.gradle). If
+          `./gradlew :app:processDebugManifest` or a manifest-merger warning says otherwise once
+          this actually builds, add the missing component per that artifact's own README/javadoc.
+        -->
+
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
