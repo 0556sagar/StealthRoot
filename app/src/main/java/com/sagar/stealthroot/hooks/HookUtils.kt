@@ -2,12 +2,11 @@ package com.sagar.stealthroot.hooks
 
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
-import io.github.libxposed.api.XposedModule
 import java.lang.reflect.Method
 
 object HookUtils {
 
-    fun log(module: XposedModule, tag: String, message: String, tr: Throwable? = null) {
+    fun log(module: XposedInterface, tag: String, message: String, tr: Throwable? = null) {
         try {
             if (tr != null) {
                 module.log(Log.WARN, "StealthRoot", "[StealthRoot/$tag] $message", tr)
@@ -27,7 +26,7 @@ object HookUtils {
     }
 
     inline fun runGuarded(
-        module: XposedModule,
+        module: XposedInterface,
         tag: String,
         description: String,
         block: () -> Unit
@@ -48,7 +47,7 @@ object HookUtils {
     }
 
     fun hookMethod(
-        module: XposedModule,
+        module: XposedInterface,
         tag: String,
         method: Method,
         handler: (XposedInterface.Chain) -> Any?
@@ -68,7 +67,7 @@ object HookUtils {
     }
 
     fun hookMethodsByName(
-        module: XposedModule,
+        module: XposedInterface,
         tag: String,
         clazz: Class<*>,
         names: Set<String>,
