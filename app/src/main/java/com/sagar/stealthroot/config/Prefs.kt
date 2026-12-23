@@ -15,9 +15,12 @@ object Prefs {
     private const val KEY_ANDROID_NONSTD = "hide_nonstandard_android"
     private const val KEY_LOCAL_TMP = "hide_local_tmp"
     private const val KEY_PTY = "hide_pty"
+    private const val KEY_MAPS = "hide_maps_entries"
+    private const val KEY_NATIVE_MOUNT = "native_mount_hiding"
     private const val KEY_HIDDEN_PACKAGES = "hidden_packages"
     private const val KEY_HIDDEN_PATHS = "hidden_paths"
     private const val KEY_ALLOWED_SDCARD = "allowed_sdcard_folders"
+    private const val KEY_PER_APP_OVERRIDES = "per_app_overrides"
 
     private fun appPrefs(context: Context): SharedPreferences =
         context.getSharedPreferences(HiderConfig.PREFS_NAME, Context.MODE_PRIVATE)
@@ -36,9 +39,12 @@ object Prefs {
             .putBoolean(KEY_ANDROID_NONSTD, config.hideNonStandardAndroidSubfolders)
             .putBoolean(KEY_LOCAL_TMP, config.hideLocalTmp)
             .putBoolean(KEY_PTY, config.hidePty)
+            .putBoolean(KEY_MAPS, config.hideMapsEntries)
+            .putBoolean(KEY_NATIVE_MOUNT, config.nativeMountHiding)
             .putStringSet(KEY_HIDDEN_PACKAGES, config.hiddenPackages)
             .putStringSet(KEY_HIDDEN_PATHS, config.hiddenPaths)
             .putStringSet(KEY_ALLOWED_SDCARD, config.allowedSdcardFolders)
+            .putStringSet(KEY_PER_APP_OVERRIDES, AppOverride.encodeAll(config.perAppOverrides))
             .apply()
     }
 
@@ -53,10 +59,13 @@ object Prefs {
         hideNonStandardAndroidSubfolders = sp.getBoolean(KEY_ANDROID_NONSTD, true),
         hideLocalTmp = sp.getBoolean(KEY_LOCAL_TMP, true),
         hidePty = sp.getBoolean(KEY_PTY, false),
+        hideMapsEntries = sp.getBoolean(KEY_MAPS, false),
+        nativeMountHiding = sp.getBoolean(KEY_NATIVE_MOUNT, false),
         hiddenPackages = sp.getStringSet(KEY_HIDDEN_PACKAGES, null)?.toSet()
             ?: HiderConfig.DEFAULT_HIDDEN_PACKAGES,
         hiddenPaths = sp.getStringSet(KEY_HIDDEN_PATHS, null)?.toSet()
             ?: HiderConfig.DEFAULT_HIDDEN_PATHS,
         allowedSdcardFolders = sp.getStringSet(KEY_ALLOWED_SDCARD, null)?.toSet() ?: emptySet(),
+        perAppOverrides = AppOverride.decodeAll(sp.getStringSet(KEY_PER_APP_OVERRIDES, null)),
     )
 }

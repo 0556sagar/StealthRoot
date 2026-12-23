@@ -11,10 +11,44 @@ data class HiderConfig(
     val hideNonStandardAndroidSubfolders: Boolean = true,
     val hideLocalTmp: Boolean = true,
     val hidePty: Boolean = false,
+    // Roadmap: "Hide /proc/[pid]/maps entries referencing injected libraries" - see
+    // hooks/MapsHider.kt. Off by default: like filterMounts, only turn on for apps where you've
+    // actually seen a maps-scanning check, since it's the same Java-hooking approach (and the same
+    // honest limitation) as MountHider.
+    val hideMapsEntries: Boolean = false,
+    // Roadmap: "Zygisk/native companion for non-Java checks (mount namespace, raw syscalls)" -
+    // enables the companion.cpp Zygisk module's mount-unmounting for this process, on top of
+    // whatever the Java hooks above already do. Requires the native companion to actually be
+    // installed as a Magisk/KernelSU module (see ui/NativeCompanionInstaller.kt) - this toggle is
+    // inert without it. Off by default since it's a bigger, more invasive change than a Java hook.
+    val nativeMountHiding: Boolean = false,
     val hiddenPackages: Set<String> = DEFAULT_HIDDEN_PACKAGES,
     val hiddenPaths: Set<String> = DEFAULT_HIDDEN_PATHS,
     val allowedSdcardFolders: Set<String> = emptySet(),
+    // Roadmap: "Per-app feature overrides instead of one global config". Keyed by package name;
+    // see AppOverride for what each entry can pin versus inherit from the fields above.
+    val perAppOverrides: Map<String, AppOverride> = emptyMap(),
 ) {
+    /**
+     * Applies [perAppOverrides]`[packageName]` on top of the global toggles, field by field
+     * (`null` in the override = keep the global value). [StealthRootModule] calls this once per
+     * hooked process, right after loading the global config, and builds every hook from the
+     * result instead of from `this` directly - so a per-app override is really just "the config
+     * this one process sees is slightly different," with no change needed anywhere hooks are
+     * installed.
+     */
+    fun effectiveFor(packageName: String): HiderConfig {
+        val o = perAppOverrides[packageName] ?: return this
+        return copy(
+            hideSuBinaries = o.hideSuBinaries ?: hideSuBinaries,
+            hideRootApps = o.hideRootApps ?: hideRootApps,
+            patchBuildTags = o.patchBuildTags ?: patchBuildTags,
+            filterMounts = o.filterMounts ?: filterMounts,
+            hidePty = o.hidePty ?: hidePty,
+            hideMapsEntries = o.hideMapsEntries ?: hideMapsEntries,
+            nativeMountHiding = o.nativeMountHiding ?: nativeMountHiding,
+        )
+    }
     companion object {
         const val MODULE_PACKAGE_NAME = "com.sagar.stealthroot"
         const val PREFS_NAME = "stealth_root_prefs"
