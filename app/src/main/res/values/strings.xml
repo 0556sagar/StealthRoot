@@ -4,7 +4,9 @@
     <string name="module_description">Hides root (su / Magisk / KernelSU / APatch), chosen folders, and chosen apps - including those apps\' own files - from apps you pick in LSPosed.</string>
     <string name="about_title">About</string>
 
-    <string name="status_setup_hint">Setup: open LSPosed Manager → Modules → StealthRoot, enable it, tick the apps you want it to hide root from under Scope, then force-stop or reboot those apps. (Live status here needs the separate libxposed/service listener - not wired up yet, see README.)</string>
+    <string name="status_setup_hint">Setup: open LSPosed Manager → Modules → StealthRoot, enable it, tick the apps you want it to hide root from under Scope, then force-stop or reboot those apps.</string>
+    <string name="status_active_fmt">Active - loaded by %1$s %2$s. Hiding root in: %3$s</string>
+    <string name="status_active_no_scope">Active - loaded by %1$s %2$s. No apps ticked under Scope yet.</string>
 
     <string name="section_master">Master switch</string>
     <string name="master_switch_label">Enable StealthRoot</string>
@@ -19,6 +21,10 @@
     <string name="feature_build_tags_hint">Best effort - makes Build.TAGS report \"release-keys\" instead of \"test-keys\".</string>
     <string name="feature_mounts">Filter /proc/mounts output</string>
     <string name="feature_mounts_hint">Hides magisk/overlay/su lines when a target app reads mount info as text.</string>
+    <string name="feature_maps">Filter /proc/*/maps output</string>
+    <string name="feature_maps_hint">Hides lines naming Magisk/Zygisk/KernelSU/LSPosed/StealthRoot from an app\'s own loaded-library scan. Off by default, same trade-off as the mounts filter above.</string>
+    <string name="feature_native_mount">Native mount hiding (Zygisk)</string>
+    <string name="feature_native_mount_hint">Asks the separate native companion (see the Native companion card below) to unmount Magisk/module mounts from this app\'s mount namespace at process-start, for checks no Java hook can see. Has no effect unless the companion is installed.</string>
 
     <string name="section_folder_rules">Folder &amp; path rules</string>
     <string name="section_folder_rules_hint">Broader path-visibility rules, ported from RootFileHider. These combine with the hidden-packages list below: hiding an app here also hides its data/obb/media/app folders once root-app hiding is on.</string>
@@ -46,6 +52,29 @@
     <string name="section_paths_hint">Any file or folder path a selected app should never be able to see or read. Great for /data/adb, custom Magisk module folders, stray recovery or busybox dirs, etc.</string>
     <string name="add_path_hint">Absolute path, e.g. /data/adb/modules</string>
 
+    <string name="section_native_companion">Native companion (Zygisk)</string>
+    <string name="section_native_companion_hint">A separate Magisk/KernelSU Zygisk module (bundled inside this app, built from cpp/companion.cpp) that unmounts Magisk/module mounts from a hooked app\'s own mount namespace before it starts - the one thing Java hooking genuinely cannot do. Requires root (to place it as a flashable module) and a reboot after installing or updating it.</string>
+    <string name="native_companion_status_unknown">Status unknown - tap Check status</string>
+    <string name="native_companion_status_installed">Installed (%1$s)</string>
+    <string name="native_companion_status_not_installed">Not installed</string>
+    <string name="action_check_native_status">Check status</string>
+    <string name="action_install_native_companion">Install / update companion</string>
+    <string name="action_uninstall_native_companion">Uninstall companion</string>
+    <string name="native_companion_needs_root">This needs root access to place the module under /data/adb/modules. Grant the request from your root manager when prompted.</string>
+    <string name="native_companion_installed_reboot">Companion installed. Reboot for Magisk/KernelSU to load it.</string>
+    <string name="native_companion_uninstalled">Companion removed. Reboot to fully unload it.</string>
+    <string name="native_companion_failed">Could not install the companion - root was denied, or no supported root solution was found.</string>
+
+    <string name="section_overrides">Per-app overrides</string>
+    <string name="section_overrides_hint">Pin individual features on or off for specific apps instead of using the global switches above for every hooked app - e.g. turn mount filtering on only for one banking app that needs it, without enabling it everywhere.</string>
+    <string name="action_add_override">Add override…</string>
+    <string name="overrides_empty">No per-app overrides yet - every app uses the global switches above.</string>
+    <string name="override_dialog_title_fmt">Override for %1$s</string>
+    <string name="override_toggle_default">Default</string>
+    <string name="override_toggle_on">On</string>
+    <string name="override_toggle_off">Off</string>
+    <string name="action_save">Save</string>
+
     <string name="action_add">Add</string>
     <string name="action_remove">Remove</string>
     <string name="action_reset_defaults">Reset to defaults</string>
@@ -63,5 +92,5 @@
     <string name="toast_invalid_folder">Enter a folder name, not a path</string>
     <string name="toast_already_present">Already on the list</string>
 
-    <string name="about_body">StealthRoot is an LSPosed module built on the Modern Xposed API (libxposed API 101). It hooks su-binary checks, PackageManager app lookups and java.io.File folder access for the apps you choose in LSPosed Manager, and optionally patches Build.TAGS and filters /proc/mounts output.\n\nFolder rules (ported from RootFileHider) add custom-recovery, non-standard /sdcard, non-standard Android/ subfolder, /data/local/tmp and suspicious-PTY hiding, plus a rule that ties the two lists together: once root-app hiding is on, every hidden package\'s own data/obb/media/app folders are hidden the same way its PackageManager entry is - hiding an app and hiding its files is one step instead of two.\n\nLimitations: Java-level hooking cannot hide anything from native code that calls open()/stat()/access() directly or reads /proc via raw syscalls - that needs a kernel/Zygisk-side component (systemless hosts-style hiding), which is a good next project. This module hides you from the common Java-level checks that most apps, including most banking and game-anti-cheat SDKs, actually use.\n\nUse this only on your own device, for apps you choose. Don\'t use it to defraud a service or evade a ban on someone else\'s system - that\'s on you, not this code.</string>
+    <string name="about_body">StealthRoot is an LSPosed module built on the Modern Xposed API (libxposed API 101). It hooks su-binary checks, PackageManager app lookups and java.io.File folder access for the apps you choose in LSPosed Manager, and optionally patches Build.TAGS, filters /proc/mounts and /proc/*/maps output, and hides process-launch (Runtime.exec/ProcessBuilder) su checks.\n\nFolder rules (ported from RootFileHider) add custom-recovery, non-standard /sdcard, non-standard Android/ subfolder, /data/local/tmp and suspicious-PTY hiding, plus a rule that ties the two lists together: once root-app hiding is on, every hidden package\'s own data/obb/media/app folders are hidden the same way its PackageManager entry is - hiding an app and hiding its files is one step instead of two.\n\nPer-app overrides let any of these switches be pinned differently for a specific app instead of using one global setting everywhere. A separate native Zygisk companion (see the card on the main screen) can also unmount Magisk/module mounts from a hooked app\'s own mount namespace - the one thing Java hooking genuinely cannot do, since it only ever sees calls that actually reach the JVM.\n\nLimitations: Java-level hooking (everything except the native companion) cannot hide anything from native code that calls open()/stat()/access() directly or reads /proc via raw syscalls. The native companion is a scaffold - its mount-unmounting behavior depends on your specific root solution\'s Zygisk implementation (Magisk, KernelSU/Zygisk Next, APatch) and hasn\'t been exhaustively tested across all of them; verify it does what you expect before relying on it.\n\nUse this only on your own device, for apps you choose. Don\'t use it to defraud a service or evade a ban on someone else\'s system - that\'s on you, not this code.</string>
 </resources>
