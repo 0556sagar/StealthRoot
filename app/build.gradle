@@ -17,7 +17,7 @@ android {
         // Native Zygisk companion (cpp/companion.cpp) - see ui/NativeCompanionInstaller.kt for
         // why this still needs a manual "install as root module" step even once built.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'
         }
         externalNativeBuild {
             cmake {
