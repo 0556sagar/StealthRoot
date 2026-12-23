@@ -2,11 +2,15 @@ package com.sagar.stealthroot.hooks
 
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
+import java.io.BufferedReader
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStreamReader
 import java.lang.reflect.Field
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
 
 /**
@@ -18,7 +22,7 @@ import java.util.regex.Pattern
  * mount-table check [MountHider] already covers.
  *
  * Unlike [MountHider], this does NOT filter every BufferedReader in the process. It only acts on
- * readers it can trace back to a FileInputStream opened on a path matching /proc/(self|<pid>)/maps
+ * readers it can trace back to a FileInputStream opened on a path matching /proc/(self|thread-self|<pid>)/[s]maps
  * (tagged at construction time, same hook point [FileHider] already uses). If that trace fails -
  * which can happen across ART/libcore versions, since it relies on the private field names
  * InputStreamReader/StreamDecoder happen to use - this hook logs a one-time warning and leaves the
@@ -27,7 +31,11 @@ import java.util.regex.Pattern
  */
 object MapsHider {
 
-    private val mapsPathPattern = Pattern.compile("^/proc/(self|\\d+)/maps$")
+    private val installed = AtomicBoolean(false)
+
+    private val mapsPathPattern = Pattern.compile(
+        "^/proc/(?:self|thread-self|\\d+)(?:/task/\\d+)?/s?maps$"
+    )
 
     private val suspiciousMarkers = listOf(
         "magisk", "zygisk", "ksu", "kernelsu", "apatch", "lsposed", "lspd", "libxposed",
@@ -39,9 +47,16 @@ object MapsHider {
     private val taggedMapsStreams: MutableSet<FileInputStream> =
         Collections.newSetFromMap(WeakHashMap())
 
+    // Cache resolved reflection Fields (including misses via a sentinel or separate map)
+    // so readLine() does not run getDeclaredField() + superclass traversal on every call.
+    private val fieldCache = ConcurrentHashMap<String, Field>()
+    private val missingFields: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
+
+    @Volatile
     private var traceFailureLogged = false
 
     fun installHooks(module: XposedInterface) {
+        if (!installed.compareAndSet(false, true)) return
         tagFileInputStreamConstructors(module)
         filterReadLineForTaggedStreams(module)
     }
@@ -54,11 +69,12 @@ object MapsHider {
             module.hook(ctor).intercept { chain ->
                 val result = chain.proceed()
                 val arg = chain.getArg(0)
-                val path = when (arg) {
+                val rawPath = when (arg) {
                     is String -> arg
                     is File -> arg.absolutePath
                     else -> null
                 }
+                val path = rawPath?.replace("/./", "/")
                 if (path != null && mapsPathPattern.matcher(path).matches()) {
                     val self = chain.thisObject as FileInputStream
                     synchronized(taggedMapsStreams) { taggedMapsStreams.add(self) }
@@ -69,12 +85,12 @@ object MapsHider {
     }
 
     private fun filterReadLineForTaggedStreams(module: XposedInterface) {
-        val method = java.io.BufferedReader::class.java.getDeclaredMethod("readLine")
+        val method = BufferedReader::class.java.getDeclaredMethod("readLine")
         module.hook(method).intercept { chain ->
-            val reader = chain.thisObject as java.io.BufferedReader
+            val reader = chain.thisObject as BufferedReader
             val backing = try {
                 underlyingFileInputStream(reader)
-            } catch (t: Throwable) {
+            } catch (e: Exception) {
                 if (!traceFailureLogged) {
                     traceFailureLogged = true
                     Log.w(
@@ -82,7 +98,7 @@ object MapsHider {
                         "could not trace BufferedReader -> FileInputStream on this ART/libcore " +
                             "build; /proc/*/maps filtering is disabled for this process (file " +
                             "hiding and package hiding are unaffected)",
-                        t,
+                        e,
                     )
                 }
                 null
@@ -91,9 +107,11 @@ object MapsHider {
             if (!isMapsReader) {
                 return@intercept chain.proceed()
             }
-            var line = chain.proceed() as String?
-            while (line != null && suspiciousMarkers.any { marker -> line!!.contains(marker, ignoreCase = true) }) {
-                line = chain.proceed() as String?
+            var line = chain.proceed() as? String
+            while (true) {
+                val current = line ?: break
+                if (suspiciousMarkers.none { marker -> current.contains(marker, ignoreCase = true) }) break
+                line = chain.proceed() as? String
             }
             line
         }
@@ -105,14 +123,14 @@ object MapsHider {
     // platform's own java.io/java.nio classes, not of any app we hook, and the field names are
     // tried defensively (falls through to an exception, handled above, if a given build doesn't
     // have them).
-    private fun underlyingFileInputStream(reader: java.io.BufferedReader): FileInputStream? {
-        val inField = findField(java.io.BufferedReader::class.java, "in") ?: return null
+    private fun underlyingFileInputStream(reader: BufferedReader): FileInputStream? {
+        val inField = findField(BufferedReader::class.java, "in") ?: return null
         val innerReader = inField.get(reader) ?: return null
 
-        val inputStream: Any = when {
-            innerReader is java.io.InputStreamReader -> {
-                val sdField = findField(java.io.InputStreamReader::class.java, "sd")
-                    ?: return (findField(java.io.InputStreamReader::class.java, "in")
+        val inputStream: Any = when (innerReader) {
+            is InputStreamReader -> {
+                val sdField = findField(InputStreamReader::class.java, "sd")
+                    ?: return (findField(InputStreamReader::class.java, "in")
                         ?.get(innerReader) as? FileInputStream)
                 val decoder = sdField.get(innerReader) ?: return null
                 val streamField = findField(decoder.javaClass, "in")
@@ -126,16 +144,22 @@ object MapsHider {
     }
 
     private fun findField(clazz: Class<*>, name: String): Field? {
+        val key = "${clazz.name}#$name"
+        fieldCache[key]?.let { return it }
+        if (key in missingFields) return null
+
         var c: Class<*>? = clazz
-        while (c != null) {
+        while (c != null && c != Any::class.java) {
             try {
                 val f = c.getDeclaredField(name)
                 f.isAccessible = true
+                fieldCache[key] = f
                 return f
             } catch (_: NoSuchFieldException) {
                 c = c.superclass
             }
         }
+        missingFields.add(key)
         return null
     }
 }
