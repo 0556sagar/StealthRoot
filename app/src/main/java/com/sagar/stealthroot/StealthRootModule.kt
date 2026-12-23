@@ -12,11 +12,16 @@ import com.sagar.stealthroot.hooks.PackageHider
 import com.sagar.stealthroot.hooks.ProcessHider
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
+import java.util.concurrent.atomic.AtomicBoolean
 
 class StealthRootModule : XposedModule() {
 
+    private val hooksInstalled = AtomicBoolean(false)
+
     override fun onPackageLoaded(param: PackageLoadedParam) {
         super.onPackageLoaded(param)
+
+        if (!param.isFirstPackage) return
 
         val packageName = param.packageName
         if (packageName == HiderConfig.MODULE_PACKAGE_NAME) return
@@ -26,17 +31,17 @@ class StealthRootModule : XposedModule() {
         val globalConfig = try {
             val remotePrefs = getRemotePreferences(HiderConfig.PREFS_NAME)
             Prefs.readFrom(remotePrefs)
-        } catch (t: Throwable) {
-            log(Log.WARN, "StealthRoot", "remote prefs unavailable for $packageName, using defaults", t)
+        } catch (e: Exception) {
+            log(Log.WARN, "StealthRoot", "remote prefs unavailable for $packageName, using defaults", e)
             HiderConfig()
         }
 
-        if (!globalConfig.masterEnabled) return
-
-        // Per-app feature overrides: every hook below is built from `config`, not `globalConfig`,
-        // so an override for this one package is the only thing that can differ from every other
-        // hooked process.
+        // Per-app feature overrides: evaluate before checking masterEnabled so an app-specific
+        // override can still enable the module even if globally disabled.
         val config = globalConfig.effectiveFor(packageName)
+        if (!config.masterEnabled) return
+
+        if (!hooksInstalled.compareAndSet(false, true)) return
 
         // One merged rule engine drives every file/folder hook: su binaries, custom paths,
         // recovery/sdcard/tmp/pty rules, and - when root-app hiding is also on - the on-disk
@@ -74,25 +79,27 @@ class StealthRootModule : XposedModule() {
         // per-app config. If the companion isn't installed (see ui/NativeCompanionInstaller.kt),
         // this flag simply has no effect.
 
-        log(
-            Log.INFO,
-            "StealthRoot",
-            "StealthRoot active in $packageName " +
-                "(su=${config.hideSuBinaries}, apps=${config.hideRootApps}, " +
-                "recovery=${config.hideRecoveryPaths}, sdcard=${config.hideNonStandardSdcard}, " +
-                "androidSub=${config.hideNonStandardAndroidSubfolders}, tmp=${config.hideLocalTmp}, " +
-                "pty=${config.hidePty}, buildTags=${config.patchBuildTags}, mounts=${config.filterMounts}, " +
-                "maps=${config.hideMapsEntries}, nativeMount=${config.nativeMountHiding}, " +
-                "customPaths=${config.hiddenPaths.size}, pkgs=${config.hiddenPackages.size}, " +
-                "override=${globalConfig.perAppOverrides.containsKey(packageName)})"
-        )
+        if (BuildConfig.DEBUG) {
+            log(
+                Log.INFO,
+                "StealthRoot",
+                "StealthRoot active in $packageName " +
+                    "(su=${config.hideSuBinaries}, apps=${config.hideRootApps}, " +
+                    "recovery=${config.hideRecoveryPaths}, sdcard=${config.hideNonStandardSdcard}, " +
+                    "androidSub=${config.hideNonStandardAndroidSubfolders}, tmp=${config.hideLocalTmp}, " +
+                    "pty=${config.hidePty}, buildTags=${config.patchBuildTags}, mounts=${config.filterMounts}, " +
+                    "maps=${config.hideMapsEntries}, nativeMount=${config.nativeMountHiding}, " +
+                    "customPaths=${config.hiddenPaths.size}, pkgs=${config.hiddenPackages.size}, " +
+                    "override=${globalConfig.perAppOverrides.containsKey(packageName)})"
+            )
+        }
     }
 
     private inline fun guarded(what: String, block: () -> Unit) {
         try {
             block()
-        } catch (t: Throwable) {
-            log(Log.ERROR, "StealthRoot", "$what failed to install", t)
+        } catch (e: Exception) {
+            log(Log.ERROR, "StealthRoot", "$what failed to install", e)
         }
     }
 }
