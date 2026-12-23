@@ -22,6 +22,7 @@
 // HEADER"). Re-fetch it from that repo if Zygisk's API version ever moves past
 // ZYGISK_API_VERSION 5.
 
+#include <sys/types.h>
 #include "zygisk.hpp"
 
 #include <algorithm>
