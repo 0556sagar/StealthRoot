@@ -116,8 +116,108 @@
                     android:textColor="@color/stealth_on_surface" />
                 <TextView style="@style/HintText" android:text="@string/feature_mounts_hint" />
 
+                <View style="@style/Divider" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchMapsEntries"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_maps"
+                    android:textColor="@color/stealth_on_surface" />
+                <TextView style="@style/HintText" android:text="@string/feature_maps_hint" />
+
+                <View style="@style/Divider" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchNativeMount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_native_mount"
+                    android:textColor="@color/stealth_on_surface" />
+                <TextView style="@style/HintText" android:text="@string/feature_native_mount_hint" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- Native Zygisk companion install/uninstall -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textStyle="bold"
+            android:textColor="@color/stealth_on_surface"
+            android:text="@string/section_native_companion" />
+        <TextView style="@style/HintText" android:text="@string/section_native_companion_hint" />
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp"
+            app:cardBackgroundColor="@color/stealth_surface"
+            app:cardCornerRadius="16dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/nativeCompanionStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:textColor="@color/stealth_accent"
+                    android:text="@string/native_companion_status_unknown" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/installNativeCompanionButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/action_install_native_companion" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/checkNativeStatusButton"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/action_check_native_status" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/uninstallNativeCompanionButton"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/action_uninstall_native_companion" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Per-app feature overrides -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textStyle="bold"
+            android:textColor="@color/stealth_on_surface"
+            android:text="@string/section_overrides" />
+        <TextView style="@style/HintText" android:text="@string/section_overrides_hint" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/addOverrideButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
+            android:text="@string/action_add_override" />
+
+        <LinearLayout
+            android:id="@+id/overrideListContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:orientation="vertical" />
 
         <!-- Folder / path rules (ported from RootFileHider's HideRules engine) -->
         <TextView
