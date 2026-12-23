@@ -65,7 +65,10 @@ object ProcessHider {
 
     private fun executableOf(firstArg: Any?): String? = when (firstArg) {
         is String -> firstArg.trim().substringBefore(' ').ifEmpty { null }
-        is Array<*> -> firstArg.firstOrNull() as? String
+        is Array<*> -> {
+            val first = firstArg.firstOrNull() as? String
+            first?.trim().substringBefore(' ').ifEmpty { null }
+        }
         else -> null
     }
 }

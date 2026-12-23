@@ -22,8 +22,10 @@ object AndroidIdHider {
                 Settings.Secure::class.java,
                 TARGET_METHODS
             ) { _, chain ->
-                val name = chain.args.getOrNull(1) as? String
-                if (name == Settings.Secure.ANDROID_ID) {
+                // Settings.Secure.getString() takes 1 arg (the key at index 0),
+                // getStringForUser() takes 2 args (key at 0, user ID at 1)
+                val key = chain.args.getOrNull(0) as? String
+                if (key == Settings.Secure.ANDROID_ID) {
                     androidId
                 } else {
                     chain.proceed()

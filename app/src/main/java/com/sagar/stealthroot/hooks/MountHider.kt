@@ -42,10 +42,17 @@ object MountHider {
         val method = BufferedReader::class.java.getDeclaredMethod("readLine")
         module.hook(method).intercept { chain ->
             var line = chain.proceed() as? String
+            // Limit iterations to prevent infinite loop if all lines are suspicious
+            var iterations = 0
             while (true) {
                 val current = line ?: break
                 if (!shouldHideMountLine(current)) break
                 line = chain.proceed() as? String
+                iterations++
+                if (iterations > 100) {
+                    // Give up after 100 iterations to avoid ANR/infinite loop
+                    break
+                }
             }
             line
         }
