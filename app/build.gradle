@@ -52,6 +52,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     // Modern Xposed API's java_init.list / module.prop / scope.list live under
@@ -80,13 +81,8 @@ dependencies {
     compileOnly("de.robv.android.xposed:api:82")
 
     // --- Roadmap: "libxposed/service for a real 'loaded' status indicator" (ui/StatusReporter.kt).
-    // Unlike the two API artifacts above, this one IS bundled (implementation, not compileOnly):
-    // it's a small client helper library the module's own app talks to, not a framework-provided
-    // interface the module is injected against. Pin/verify this version against whatever Maven
-    // Central currently serves for io.github.libxposed:service before relying on it - this was
-    // written from public release notes for other Modern-API modules, not from the AAR's own
-    // javadoc (see the big comment in StatusReporter.kt).
-    implementation("io.github.libxposed:service:102.0.0")
+    // Pinned to 101.0.0 to match compileSdk = 35 and libxposed:api:101.0.1 (102.0.0 requires compileSdk 37).
+    implementation("io.github.libxposed:service:101.0.0")
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
