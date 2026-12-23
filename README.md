@@ -15,8 +15,15 @@ Some apps (banking, some games, work-profile/EMM-managed apps) refuse to run, or
 | Hide custom folders | Any absolute path you add (e.g. a stray recovery dump, a non-standard `/sdcard` folder, `/data/local/tmp`) is hidden the same way as su binaries | Add your own |
 | Patch `Build.TAGS` / `FINGERPRINT` | Best-effort reflection patch so these read `release-keys` / `user` instead of `test-keys` / `userdebug` | Off (see limitations) |
 | Filter `/proc/mounts` output | Strips magisk/ksu/apatch-looking lines out of `BufferedReader.readLine()` | Off (see limitations) |
+| Filter `/proc/*/maps` output | Same idea as the mounts filter, but traced to readers actually opened on `/proc/self/maps`/`/proc/<pid>/maps` instead of filtering every reader | Off (see limitations) |
+| Native mount hiding (Zygisk) | A bundled Zygisk companion unmounts Magisk/module mounts from a hooked app's mount namespace before it starts - the one thing no Java hook can see | Off; needs the companion installed separately (see below) |
+| Per-app feature overrides | Pin any of the switches above on/off for one specific app instead of using the global switch for every hooked app | Add your own |
 
-Which **apps** get any of this is chosen in **LSPosed Manager → Modules → StealthRoot → Scope** - exactly like HideMyDevice, Shamiko, or any other LSPosed module. StealthRoot's own in-app UI controls *what* is hidden and *which packages/paths* are on the list, not *who* it applies to.
+Which **apps** get any of this is chosen in **LSPosed Manager → Modules → StealthRoot → Scope** - exactly like HideMyDevice, Shamiko, or any other LSPosed module. StealthRoot's own in-app UI controls *what* is hidden and *which packages/paths/overrides* are on the list, not *who* it applies to.
+
+### Native Zygisk companion
+
+`cpp/companion.cpp` is a separate Zygisk module, built as an ordinary native library and bundled inside this same APK. It can't load itself the way the Xposed hooks do - Zygisk only loads modules that Magisk/KernelSU/APatch's own module manager has placed under `/data/adb/modules/<id>/zygisk/<abi>.so`. The app's **Native companion** card handles that: **Install / update companion** copies the already-built `.so` into a module directory as root (via `ui/NativeCompanionInstaller.kt`), then you reboot so Zygisk picks it up. Once loaded, it reads the same `stealth_root_prefs.xml` the Xposed side uses (including per-app overrides' `nativeMountHiding` field) and, for apps where that's turned on, asks the framework's own `FORCE_DENYLIST_UNMOUNT` option to unmount every Magisk/module mount from that app's mount namespace, plus lazily unmounts any of your own custom hidden paths that happen to be mount points. See the file's own header comment for exactly what it does and doesn't cover - it's a scaffold, not something exhaustively tested across Magisk/KernelSU/APatch yet.
 
 ## Requirements
 
@@ -39,18 +46,29 @@ app/src/main/
 │   ├── java_init.list     Entry class, read by the Modern API loader
 │   ├── module.prop        minApiVersion / targetApiVersion / staticScope
 │   └── scope.list         Optional pre-ticked default scope (empty by default)
+├── cpp/
+│   ├── zygisk.hpp                 Vendored Zygisk module API (topjohnwu/zygisk-module-sample)
+│   ├── companion.cpp              Native Zygisk module + root companion (mount hiding)
+│   └── CMakeLists.txt
 └── java/com/sagar/stealthroot/
     ├── StealthRootModule.kt   XposedModule entry point - one per hooked process
     ├── hooks/
     │   ├── FileHider.kt       su binaries + custom folders (java.io.File)
     │   ├── PackageHider.kt    Magisk/KernelSU/APatch package hiding
+    │   ├── ProcessHider.kt    Runtime.exec / ProcessBuilder su checks
     │   ├── BuildPropHider.kt  Build.TAGS / FINGERPRINT best-effort patch
-    │   └── MountHider.kt      /proc/mounts line filtering
+    │   ├── MountHider.kt      /proc/mounts line filtering
+    │   └── MapsHider.kt       /proc/*/maps line filtering, traced to tagged readers
     ├── config/
     │   ├── HiderConfig.kt     Settings shape + defaults, shared by UI and hooks
+    │   ├── AppOverride.kt     Per-app tri-state feature overrides + (de)serialization
+    │   ├── HideRules.kt       Pure-JVM path/app visibility engine (see HideRulesTest.kt)
     │   └── Prefs.kt           Read/write bridge (SharedPreferences ↔ XSharedPreferences)
     └── ui/
-        ├── MainActivity.kt    Feature toggles, hidden-package/-folder lists
+        ├── MainActivity.kt           Feature toggles, hidden-package/-folder/override lists
+        ├── StatusReporter.kt         Live "is it loaded" status via libxposed/service
+        ├── PerAppOverrideDialog.kt   Tri-state editor for one package's AppOverride
+        ├── NativeCompanionInstaller.kt / RootShell.kt   Install the Zygisk companion as root
         └── AboutActivity.kt
 ```
 
@@ -62,10 +80,12 @@ app/src/main/
 
 Read this before relying on it for anything that matters:
 
-- **Java-only.** Every hook here operates on `java.io.File`, `PackageManager`, `BufferedReader`, and `android.os.Build`. Native code that calls `open()`/`stat()`/`access()`/`readdir()` directly, or that reads `/proc` via raw syscalls, is invisible to this module entirely. Fully defeating that needs a kernel/Zygisk-side component (systemless hosts-style hiding, like your `Stealth-AdBlock-KSU`/`RootFileHider` projects already touch on) - a good next milestone, not something Xposed hooking alone can do.
+- **Java-only, except the native companion.** Every hook except `cpp/companion.cpp` operates on `java.io.File`, `PackageManager`, `BufferedReader`, `Runtime.exec`/`ProcessBuilder`, and `android.os.Build`. Native code that calls `open()`/`stat()`/`access()`/`readdir()` directly, or that reads `/proc` via raw syscalls, is invisible to the Java hooks entirely. The Zygisk companion closes part of that gap (mount-namespace visibility specifically) but is itself a scaffold - see its own limitation note below.
 - **`Build.TAGS`/`FINGERPRINT` patch is best-effort.** If the caller's code treated the field as a compile-time constant, this patch changes nothing for that specific call site. It's a bonus layer, not a guarantee - that's also why it's off by default.
-- **Mount filtering is blunt.** It filters *every* `BufferedReader.readLine()` call in the hooked process, since there's no cheap way to know which file backs an arbitrary reader from pure Java. It won't truncate streams (see the code comment in `MountHider.kt`), but it can also strip an unrelated line of text that happens to contain a word like "magisk". Turn it on per-app, not globally.
-- **No live "is it actually loaded" indicator yet.** The Modern API no longer injects a module into its own process, so the old self-hook trick for an in-app status banner doesn't work anymore. The real fix is the separate [`libxposed/service`](https://github.com/libxposed/service) listener API - not wired up in this first version. For now, check **LSPosed Manager → Modules → StealthRoot** directly, and watch `adb logcat` for the `"StealthRoot active in …"` line this module logs per process.
+- **Mount and maps filtering are different trade-offs, same underlying limitation.** `MountHider` filters *every* `BufferedReader.readLine()` call in the hooked process, since there's no cheap way to know which file backs an arbitrary reader from pure Java - it won't truncate streams, but it can strip an unrelated line that happens to contain a word like "magisk". `MapsHider` instead traces a reader back to a tagged `/proc/*/maps` `FileInputStream` via reflection on private ART/libcore fields before filtering anything, so it never touches an unrelated reader - but on an ART build where that reflection fails, it simply does nothing for that process (logged once) rather than falling back to blanket filtering. Turn either on per-app via the override system below, not globally.
+- **Per-app overrides only cover the boolean feature switches**, not the hidden-packages/hidden-paths/allowed-folders lists - those already apply per hooked process via LSPosed Scope, so a true per-app *list* would be a bigger feature than what's implemented.
+- **The native companion (`cpp/companion.cpp`) is its own scaffold inside a scaffold.** It's written against Zygisk API version 5 (`zygisk.hpp` vendored from `topjohnwu/zygisk-module-sample`) and relies on the framework's own `FORCE_DENYLIST_UNMOUNT` option plus manual `/proc/self/mountinfo` parsing for custom paths - neither has been exhaustively tested across Magisk vs. KernelSU (built-in Zygisk or Zygisk Next) vs. APatch, whose Zygisk implementations don't all behave identically. `ui/NativeCompanionInstaller.kt` also only installs for the device's *primary* ABI (the one the app is already running as), not every ABI the APK ships - fine on the overwhelming majority of real devices, but worth knowing.
+- **The live status indicator (`StatusReporter.kt`) is written from public release notes for other Modern-API modules, not from `io.github.libxposed:service`'s own javadoc** - verify `XposedServiceHelper`'s exact method names against whatever version Gradle resolves before relying on it; it fails soft to the static setup banner if the API doesn't match. For now you can also check **LSPosed Manager → Modules → StealthRoot** directly, or watch `adb logcat` for the `"StealthRoot active in …"` line this module logs per process.
 - **This is a scaffold, not a finished, device-tested module.** It's written against the documented Modern API (`io.github.libxposed:api:101.0.1`) and LSPosed 2.x's wiki, but libxposed is a genuinely new, fast-moving API family - double-check method signatures against the AAR/javadoc Gradle actually resolves, and test on a real device before trusting it with an app that matters.
 - **Root-manager package names drift.** `com.topjohnwu.magisk`, `me.weishu.kernelsu`, `com.rifsxd.ksunext`, `me.bmax.apatch` are today's common ones - verify against what you actually have installed and add/remove from the app's own list.
 - This does **not** stop an app from *successfully* gaining root if it asks for it - that grant/deny decision belongs to your root manager's own superuser prompt / deny-list. StealthRoot only hides root's *presence* from apps that merely check for it.
@@ -90,12 +110,25 @@ gradle wrapper          # one-time, if gradlew isn't present yet
 
 ## Roadmap
 
-- [ ] Wire up `libxposed/service` for a real "loaded in this app" status instead of the static setup banner
-- [ ] Zygisk/native companion for hiding from non-Java checks (mount namespace, raw syscalls)
-- [ ] Per-app feature overrides (e.g. mount filtering only for app X) instead of one global config
-- [ ] Hide `/proc/[pid]/maps` entries that reference injected libraries
-- [ ] Unit tests for `FileHider`'s path-matching logic
-- [ ] App icon that isn't a placeholder vector
+### Done (verify before relying on them - see Known limitations above)
+
+- [x] Wire up `libxposed/service` for a real "loaded in this app" status instead of the static setup banner - `ui/StatusReporter.kt`
+- [x] Zygisk/native companion for hiding from non-Java checks (mount namespace, raw syscalls) - `cpp/companion.cpp`, covers mount namespace; raw syscalls beyond mounting are still out of scope, see below
+- [x] Per-app feature overrides (e.g. mount filtering only for app X) instead of one global config - `config/AppOverride.kt`, `ui/PerAppOverrideDialog.kt`
+- [x] Hide `/proc/[pid]/maps` entries that reference injected libraries - `hooks/MapsHider.kt`
+- [x] Unit tests for `FileHider`'s path-matching logic - `config/HideRulesTest.kt` (the actual matching engine `FileHider` calls into)
+- [x] App icon that isn't a placeholder vector - shield + keyhole glyph, with a themed-icon (`<monochrome>`) variant for Android 13+
+
+### Upcoming
+
+- [ ] Hide `/proc/[pid]/status`/`TracerPid` and other ptrace-based debugger-detection checks
+- [ ] Spoof SELinux-enforcement checks (`getenforce`, `/sys/fs/selinux/enforce`)
+- [ ] Optional masking of `Settings.Secure` developer-options/ADB flags some banking SDKs check
+- [ ] Config profiles (export/import a JSON preset, e.g. "banking app" vs. "EMM profile")
+- [ ] Built-in self-check page that runs a handful of known root-detection patterns against the current config and reports pass/fail
+- [ ] Multi-ABI native-companion install (currently only installs for the device's primary ABI)
+- [ ] Verify `StatusReporter`/`XposedServiceHelper` and the native companion's `FORCE_DENYLIST_UNMOUNT` path against real devices across Magisk/KernelSU/APatch, and replace the "scaffold" caveats above with confirmed behavior
+- [ ] A documented reason hardware attestation / Play Integrity's hardware-backed checks are explicitly **out of scope** - Xposed/Zygisk hooking cannot defeat those, so this is here to stop issues asking for it
 
 ## License
 
