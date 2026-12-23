@@ -29,10 +29,20 @@ object NativeCompanionInstaller {
 
     data class Status(val installed: Boolean, val versionName: String? = null)
 
-    /** Reads module.prop as root; cheap enough to call on a button tap rather than caching. */
+    /** Reads module.prop as root and verifies the companion isn't disabled/removed and has a .so. */
     fun checkStatus(): Status {
-        val result = RootShell.run(listOf("cat $MODULE_DIR/module.prop 2>/dev/null"))
-        if (!result.granted || result.exitCode != 0 || result.output.isBlank()) return Status(installed = false)
+        val result = RootShell.run(
+            listOf(
+                "test -f $MODULE_DIR/module.prop && " +
+                    "test ! -f $MODULE_DIR/disable && " +
+                    "test ! -f $MODULE_DIR/remove && " +
+                    "ls $MODULE_DIR/zygisk/*.so >/dev/null 2>&1 && " +
+                    "cat $MODULE_DIR/module.prop"
+            )
+        )
+        if (!result.granted || result.exitCode != 0 || result.output.isBlank()) {
+            return Status(installed = false)
+        }
         val version = result.output.lineSequence()
             .firstOrNull { it.startsWith("version=") }
             ?.substringAfter("version=")
@@ -51,13 +61,12 @@ object NativeCompanionInstaller {
         val availableAbis = Build.SUPPORTED_ABIS.filter { it in SUPPORTED_ABIS }
         if (availableAbis.isEmpty()) return false
 
-        // This app only has its *own* ABI's .so already extracted on disk (nativeLibraryDir); for
-        // a multi-ABI device, the other ABIs' libraries live inside the APK itself. Rather than
-        // unzip the APK here, we only install for the device's primary (first-listed, already
-        // running) ABI - the overwhelmingly common case on real devices - and note the
-        // limitation rather than silently installing something that won't load on a secondary ABI.
-        val primaryAbi = availableAbis.first()
+        // Prefer the ABI matching nativeLibraryDir itself if recognized, falling back to the
+        // device's primary ABI.
+        val dirAbi = File(nativeLibDir).name.takeIf { it in SUPPORTED_ABIS }
+        val primaryAbi = dirAbi ?: availableAbis.first()
         val sourcePath = "$nativeLibDir/$soName"
+        if (!File(sourcePath).exists()) return false
 
         val moduleProp = buildString {
             appendLine("id=$MODULE_ID")
@@ -72,15 +81,18 @@ object NativeCompanionInstaller {
         }
 
         val stagedProp = File(context.cacheDir, "module.prop").apply { writeText(moduleProp) }
+        val targetSo = "$MODULE_DIR/zygisk/$primaryAbi.so"
 
         val commands = listOf(
+            "set -e",
             "mkdir -p $MODULE_DIR/zygisk",
             "cp '${stagedProp.absolutePath}' $MODULE_DIR/module.prop",
             "touch $MODULE_DIR/skip_mount",
-            "cp '$sourcePath' $MODULE_DIR/zygisk/$primaryAbi.so",
-            "chmod 644 $MODULE_DIR/module.prop $MODULE_DIR/zygisk/$primaryAbi.so",
+            "cp '$sourcePath' $targetSo",
+            "chmod 644 $MODULE_DIR/module.prop $targetSo",
             "chmod 755 $MODULE_DIR $MODULE_DIR/zygisk",
-            "chcon u:object_r:system_file:s0 $MODULE_DIR/zygisk/$primaryAbi.so 2>/dev/null || true",
+            "chcon u:object_r:system_file:s0 $targetSo 2>/dev/null || true",
+            "test -s $targetSo",
         )
         val result = RootShell.run(commands)
         stagedProp.delete()
