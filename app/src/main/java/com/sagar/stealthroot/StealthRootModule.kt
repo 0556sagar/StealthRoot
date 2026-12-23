@@ -6,8 +6,10 @@ import com.sagar.stealthroot.config.HiderConfig
 import com.sagar.stealthroot.config.Prefs
 import com.sagar.stealthroot.hooks.BuildPropHider
 import com.sagar.stealthroot.hooks.FileHider
+import com.sagar.stealthroot.hooks.MapsHider
 import com.sagar.stealthroot.hooks.MountHider
 import com.sagar.stealthroot.hooks.PackageHider
+import com.sagar.stealthroot.hooks.ProcessHider
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 
@@ -21,7 +23,7 @@ class StealthRootModule : XposedModule() {
 
         if (Process.myUid() % 100000 < 10000) return
 
-        val config = try {
+        val globalConfig = try {
             val remotePrefs = getRemotePreferences(HiderConfig.PREFS_NAME)
             Prefs.readFrom(remotePrefs)
         } catch (t: Throwable) {
@@ -29,7 +31,12 @@ class StealthRootModule : XposedModule() {
             HiderConfig()
         }
 
-        if (!config.masterEnabled) return
+        if (!globalConfig.masterEnabled) return
+
+        // Per-app feature overrides: every hook below is built from `config`, not `globalConfig`,
+        // so an override for this one package is the only thing that can differ from every other
+        // hooked process.
+        val config = globalConfig.effectiveFor(packageName)
 
         // One merged rule engine drives every file/folder hook: su binaries, custom paths,
         // recovery/sdcard/tmp/pty rules, and - when root-app hiding is also on - the on-disk
@@ -46,12 +53,26 @@ class StealthRootModule : XposedModule() {
                 PackageHider.installHooks(this, param.defaultClassLoader, config.hiddenPackages)
             }
         }
+        if (config.hideSuBinaries) {
+            guarded("process-exec hooks") {
+                ProcessHider.installHooks(this) { executable ->
+                    executable.substringAfterLast('/') == "su" || rules.isHidden(executable)
+                }
+            }
+        }
         if (config.patchBuildTags) {
             guarded("Build field patch") { BuildPropHider.patch() }
         }
         if (config.filterMounts) {
             guarded("mount filter") { MountHider.installHooks(this) }
         }
+        if (config.hideMapsEntries) {
+            guarded("maps filter") { MapsHider.installHooks(this) }
+        }
+        // nativeMountHiding has nothing to install here - it's read independently by the Zygisk
+        // companion (see cpp/companion.cpp), which has its own root-level copy of this same
+        // per-app config. If the companion isn't installed (see ui/NativeCompanionInstaller.kt),
+        // this flag simply has no effect.
 
         log(
             Log.INFO,
@@ -61,7 +82,9 @@ class StealthRootModule : XposedModule() {
                 "recovery=${config.hideRecoveryPaths}, sdcard=${config.hideNonStandardSdcard}, " +
                 "androidSub=${config.hideNonStandardAndroidSubfolders}, tmp=${config.hideLocalTmp}, " +
                 "pty=${config.hidePty}, buildTags=${config.patchBuildTags}, mounts=${config.filterMounts}, " +
-                "customPaths=${config.hiddenPaths.size}, pkgs=${config.hiddenPackages.size})"
+                "maps=${config.hideMapsEntries}, nativeMount=${config.nativeMountHiding}, " +
+                "customPaths=${config.hiddenPaths.size}, pkgs=${config.hiddenPackages.size}, " +
+                "override=${globalConfig.perAppOverrides.containsKey(packageName)})"
         )
     }
 
