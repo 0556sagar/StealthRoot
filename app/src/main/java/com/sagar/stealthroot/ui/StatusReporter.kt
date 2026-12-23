@@ -1,9 +1,13 @@
 package com.sagar.stealthroot.ui
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Roadmap: "libxposed/service for a real 'loaded' status indicator".
@@ -39,38 +43,74 @@ object StatusReporter {
     }
 
     private const val TAG = "StealthRoot/Status"
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val registered = AtomicBoolean(false)
+
+    @Volatile
+    private var listenerRef: WeakReference<Listener>? = null
+
+    @Volatile
+    private var lastStatus: Status = Status(serviceConnected = false)
 
     /**
-     * Registers for live status updates. Call once (e.g. from MainActivity.onCreate) - the
-     * helper owns the underlying service connection for as long as the app process is alive, so
-     * there is no matching unregister call to make from a single-Activity app like this one.
+     * Registers for live status updates. Safe to call across Activity recreations: the underlying
+     * XposedServiceHelper listener is registered only once per process, and the UI listener is
+     * held via WeakReference so Activities are never leaked.
      */
     fun register(context: Context, listener: Listener) {
+        listenerRef = WeakReference(listener)
+        if (registered.get()) {
+            notifyStatus(lastStatus)
+            return
+        }
+
         try {
+            if (!registered.compareAndSet(false, true)) {
+                notifyStatus(lastStatus)
+                return
+            }
             XposedServiceHelper.registerListener(
                 context.applicationContext,
                 object : XposedServiceHelper.OnServiceListener {
                     override fun onServiceBind(service: XposedService) {
-                        listener.onStatusChanged(
-                            Status(
-                                serviceConnected = true,
-                                frameworkName = service.frameworkName,
-                                frameworkVersion = service.frameworkVersion.toString(),
-                                scope = service.scope?.toList().orEmpty(),
-                            )
+                        val status = Status(
+                            serviceConnected = true,
+                            frameworkName = service.frameworkName,
+                            frameworkVersion = service.frameworkVersion?.toString() ?: "unknown",
+                            scope = service.scope?.toList().orEmpty(),
                         )
+                        lastStatus = status
+                        notifyStatus(status)
                     }
 
                     override fun onServiceDied() {
-                        listener.onStatusChanged(Status(serviceConnected = false))
+                        val status = Status(serviceConnected = false)
+                        lastStatus = status
+                        notifyStatus(status)
                     }
                 },
             )
-        } catch (t: Throwable) {
+        } catch (e: LinkageError) {
+            registered.set(false)
+            Log.w(TAG, "XposedServiceHelper API mismatch, falling back to static status hint", e)
+            notifyStatus(Status(serviceConnected = false))
+        } catch (e: Exception) {
+            registered.set(false)
             // Missing/mismatched service artifact, or no framework support on this device/LSPosed
             // version - fail soft to the static setup-hint string rather than crash the app.
-            Log.w(TAG, "XposedServiceHelper unavailable, falling back to the static status hint", t)
-            listener.onStatusChanged(Status(serviceConnected = false))
+            Log.w(TAG, "XposedServiceHelper unavailable, falling back to the static status hint", e)
+            notifyStatus(Status(serviceConnected = false))
+        }
+    }
+
+    /** Clears the active UI listener reference (call from Activity.onDestroy). */
+    fun unregister() {
+        listenerRef = null
+    }
+
+    private fun notifyStatus(status: Status) {
+        mainHandler.post {
+            listenerRef?.get()?.onStatusChanged(status)
         }
     }
 }
