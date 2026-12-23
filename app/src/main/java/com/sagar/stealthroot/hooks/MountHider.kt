@@ -2,6 +2,7 @@ package com.sagar.stealthroot.hooks
 
 import io.github.libxposed.api.XposedInterface
 import java.io.BufferedReader
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Filters lines that mention root/Magisk-adjacent tooling out of
@@ -22,16 +23,36 @@ import java.io.BufferedReader
  */
 object MountHider {
 
-    private val suspiciousMarkers = listOf("magisk", "ksu", "apatch", "/su/", "zygisk", "supersu")
+    private val installed = AtomicBoolean(false)
+
+    private val suspiciousMarkers = listOf(
+        "magisk",
+        "kernelsu",
+        "apatch",
+        "zygisk",
+        "supersu",
+        "/data/adb/",
+        "overlay /system",
+        "overlay /vendor",
+    )
 
     fun installHooks(module: XposedInterface) {
+        if (!installed.compareAndSet(false, true)) return
+
         val method = BufferedReader::class.java.getDeclaredMethod("readLine")
         module.hook(method).intercept { chain ->
-            var line = chain.proceed() as String?
-            while (line != null && suspiciousMarkers.any { marker -> line!!.contains(marker, ignoreCase = true) }) {
-                line = chain.proceed() as String?
+            var line = chain.proceed() as? String
+            while (true) {
+                val current = line ?: break
+                if (!shouldHideMountLine(current)) break
+                line = chain.proceed() as? String
             }
             line
         }
+    }
+
+    private fun shouldHideMountLine(line: String): Boolean {
+        val lower = line.lowercase()
+        return suspiciousMarkers.any { marker -> lower.contains(marker) }
     }
 }
