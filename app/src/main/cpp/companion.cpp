@@ -30,6 +30,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 #include <sys/mount.h>
@@ -59,7 +60,11 @@ bool writeAll(int fd, const void *buf, size_t n) {
     auto p = static_cast<const char *>(buf);
     while (n > 0) {
         ssize_t w = write(fd, p, n);
-        if (w <= 0) return false;
+        if (w < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (w == 0) return false;
         p += w;
         n -= static_cast<size_t>(w);
     }
@@ -70,7 +75,11 @@ bool readAll(int fd, void *buf, size_t n) {
     auto p = static_cast<char *>(buf);
     while (n > 0) {
         ssize_t r = read(fd, p, n);
-        if (r <= 0) return false;
+        if (r < 0) {
+            if (errno == EINTR) continue;
+            return false;
+        }
+        if (r == 0) return false;
         p += r;
         n -= static_cast<size_t>(r);
     }
@@ -78,6 +87,7 @@ bool readAll(int fd, void *buf, size_t n) {
 }
 
 bool writeString(int fd, const std::string &s) {
+    if (s.size() > std::numeric_limits<uint16_t>::max()) return false;
     auto len = static_cast<uint16_t>(s.size());
     return writeAll(fd, &len, sizeof(len)) && (len == 0 || writeAll(fd, s.data(), len));
 }
@@ -105,6 +115,26 @@ std::string slurp(const std::string &path) {
     return ss.str();
 }
 
+std::string xmlUnescape(const std::string &s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '&') {
+            auto semi = s.find(';', i + 1);
+            if (semi != std::string::npos && semi - i <= 6) {
+                std::string entity = s.substr(i + 1, semi - i - 1);
+                if (entity == "amp") { out.push_back('&'); i = semi; continue; }
+                if (entity == "lt") { out.push_back('<'); i = semi; continue; }
+                if (entity == "gt") { out.push_back('>'); i = semi; continue; }
+                if (entity == "quot") { out.push_back('"'); i = semi; continue; }
+                if (entity == "apos") { out.push_back('\''); i = semi; continue; }
+            }
+        }
+        out.push_back(s[i]);
+    }
+    return out;
+}
+
 bool xmlBoolPref(const std::string &xml, const std::string &key, bool defaultValue) {
     const std::string needle = "name=\"" + key + "\"";
     auto pos = xml.find(needle);
@@ -115,7 +145,7 @@ bool xmlBoolPref(const std::string &xml, const std::string &key, bool defaultVal
         return defaultValue;
     }
     valuePos += 7; // strlen("value=\"")
-    return xml.compare(valuePos, 4, "true") == 0;
+    return valuePos + 5 <= xml.size() && xml.compare(valuePos, 5, "true\"") == 0;
 }
 
 std::string xmlRawBlock(const std::string &xml, const std::string &tag, const std::string &key) {
@@ -140,7 +170,7 @@ std::vector<std::string> xmlStringSet(const std::string &xml, const std::string 
         start += 8; // strlen("<string>")
         auto end = block.find("</string>", start);
         if (end == std::string::npos) break;
-        out.push_back(block.substr(start, end - start));
+        out.push_back(xmlUnescape(block.substr(start, end - start)));
         pos = end + 9; // strlen("</string>")
     }
     return out;
@@ -153,12 +183,62 @@ bool overridesNativeMount(const std::string &xml, const std::string &pkg, bool *
     for (const auto &entry : xmlStringSet(xml, "per_app_overrides")) {
         auto bar = entry.find('|');
         if (bar == std::string::npos || entry.compare(0, bar, pkg) != 0) continue;
-        auto nativePos = entry.find("native=", bar);
-        if (nativePos == std::string::npos || nativePos + 7 >= entry.size()) return false;
-        *outValue = entry[nativePos + 7] == '1';
-        return true;
+        size_t pos = bar + 1;
+        while (pos < entry.size()) {
+            auto semi = entry.find(';', pos);
+            size_t end = (semi == std::string::npos) ? entry.size() : semi;
+            if (end - pos == 8 && entry.compare(pos, 7, "native=") == 0) {
+                char v = entry[pos + 7];
+                if (v == '1' || v == '0') {
+                    *outValue = (v == '1');
+                    return true;
+                }
+            }
+            if (semi == std::string::npos) break;
+            pos = semi + 1;
+        }
+        return false;
     }
     return false;
+}
+
+std::string unescapeMountInfo(const std::string &s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '\\' && i + 3 < s.size()) {
+            if (s.compare(i + 1, 3, "040") == 0) { out.push_back(' '); i += 3; continue; }
+            if (s.compare(i + 1, 3, "011") == 0) { out.push_back('\t'); i += 3; continue; }
+            if (s.compare(i + 1, 3, "012") == 0) { out.push_back('\n'); i += 3; continue; }
+            if (s.compare(i + 1, 3, "134") == 0) { out.push_back('\\'); i += 3; continue; }
+        }
+        out.push_back(s[i]);
+    }
+    return out;
+}
+
+// Extracts field index 4 (0-based mount point) from a /proc/self/mountinfo line without
+// allocating a vector of all fields.
+bool extractMountPoint(const std::string &line, std::string *outMountPoint) {
+    size_t pos = 0;
+    for (int field = 0; field < 4; ++field) {
+        pos = line.find(' ', pos);
+        if (pos == std::string::npos) return false;
+        while (pos < line.size() && line[pos] == ' ') ++pos;
+    }
+    if (pos >= line.size()) return false;
+    size_t end = line.find(' ', pos);
+    if (end == std::string::npos) end = line.size();
+    *outMountPoint = unescapeMountInfo(line.substr(pos, end - pos));
+    return true;
+}
+
+bool isSameOrSubpath(const std::string &mountPoint, std::string base) {
+    while (base.size() > 1 && base.back() == '/') base.pop_back();
+    if (mountPoint == base) return true;
+    return mountPoint.size() > base.size() &&
+           mountPoint.compare(0, base.size(), base) == 0 &&
+           mountPoint[base.size()] == '/';
 }
 
 // Lazily unmounts every /proc/self/mountinfo entry under one of `extraPaths` - covers
@@ -171,21 +251,11 @@ void unmountExtraPaths(const std::vector<std::string> &extraPaths) {
 
     std::vector<std::string> targets;
     std::string line;
+    std::string mountPoint;
     while (std::getline(mountinfo, line)) {
-        // /proc/self/mountinfo fields are space-separated; field index 4 (0-based) is the mount
-        // point. See proc(5) - this intentionally doesn't need the rest of the line.
-        std::istringstream iss(line);
-        std::vector<std::string> fields;
-        std::string field;
-        while (iss >> field) fields.push_back(field);
-        if (fields.size() < 5) continue;
-        const std::string &mountPoint = fields[4];
+        if (!extractMountPoint(line, &mountPoint)) continue;
         for (const auto &base : extraPaths) {
-            bool match = mountPoint == base ||
-                (mountPoint.size() > base.size() &&
-                 mountPoint.compare(0, base.size(), base) == 0 &&
-                 mountPoint[base.size()] == '/');
-            if (match) {
+            if (isSameOrSubpath(mountPoint, base)) {
                 targets.push_back(mountPoint);
                 break;
             }
@@ -222,6 +292,9 @@ void companionHandler(int fd) {
     if (masterEnabled && nativeMount) {
         flags |= kFlagForceDenylistUnmount;
         extraPaths = xmlStringSet(xml, "hidden_paths");
+        if (extraPaths.size() > std::numeric_limits<uint16_t>::max()) {
+            extraPaths.resize(std::numeric_limits<uint16_t>::max());
+        }
         if (!extraPaths.empty()) flags |= kFlagExtraPaths;
     }
 
@@ -232,7 +305,9 @@ void companionHandler(int fd) {
     if (flags & kFlagExtraPaths) {
         auto count = static_cast<uint16_t>(extraPaths.size());
         if (writeAll(fd, &count, sizeof(count))) {
-            for (const auto &path : extraPaths) writeString(fd, path);
+            for (const auto &path : extraPaths) {
+                if (!writeString(fd, path)) break;
+            }
         }
     }
     close(fd);
