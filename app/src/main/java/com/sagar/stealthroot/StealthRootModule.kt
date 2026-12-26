@@ -54,7 +54,7 @@ class StealthRootModule : XposedModule() {
                 log(
                     Log.INFO,
                     "StealthRoot",
-                    "File hooks installed for $packageName: ${rules.normalizedFixedPaths.size} fixed paths, ${rules.hiddenApps.size} hidden apps"
+                    "File hooks installed for $packageName: ${rules.getNormalizedFixedPaths().size} fixed paths, ${rules.getHiddenApps().size} hidden apps"
                 )
             }
         }
