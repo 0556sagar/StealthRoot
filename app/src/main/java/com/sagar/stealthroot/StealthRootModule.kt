@@ -21,8 +21,6 @@ class StealthRootModule : XposedModule() {
     override fun onPackageLoaded(param: PackageLoadedParam) {
         super.onPackageLoaded(param)
 
-        if (!param.isFirstPackage) return
-
         val packageName = param.packageName
         if (packageName == HiderConfig.MODULE_PACKAGE_NAME) return
 
@@ -52,6 +50,13 @@ class StealthRootModule : XposedModule() {
             guarded("file hooks") {
                 FileHider.installHooks(this, param.defaultClassLoader, rules)
             }
+            if (BuildConfig.DEBUG) {
+                log(
+                    Log.INFO,
+                    "StealthRoot",
+                    "File hooks installed for $packageName: ${rules.normalizedFixedPaths.size} fixed paths, ${rules.hiddenApps.size} hidden apps"
+                )
+            }
         }
         // PackageHider always adds StealthRoot's own package, even when the user clears
         // the configurable hidden-package list. Keep this tied to the existing hideRootApps
@@ -60,6 +65,13 @@ class StealthRootModule : XposedModule() {
             guarded("package-manager hooks") {
                 PackageHider.installHooks(this, param.defaultClassLoader, config.hiddenPackages)
             }
+            if (BuildConfig.DEBUG) {
+                log(
+                    Log.INFO,
+                    "StealthRoot",
+                    "Package hooks installed for $packageName: ${config.hiddenPackages.size} hidden packages"
+                )
+            }
         }
         if (config.hideSuBinaries) {
             guarded("process-exec hooks") {
@@ -67,18 +79,34 @@ class StealthRootModule : XposedModule() {
                     executable.substringAfterLast('/') == "su" || rules.isHidden(executable)
                 }
             }
+            if (BuildConfig.DEBUG) {
+                log(
+                    Log.INFO,
+                    "StealthRoot",
+                    "Process hooks installed for $packageName: su executable blocking enabled"
+                )
+            }
         }
         if (config.patchBuildTags) {
             guarded("Build field patch") { BuildPropHider.patch() }
+            if (BuildConfig.DEBUG) {
+                log(Log.INFO, "StealthRoot", "Build TAGS/FINGERPRINT patch enabled for $packageName")
+            }
         }
         if (config.filterMounts) {
             guarded("mount filter") { MountHider.installHooks(this) }
+            if (BuildConfig.DEBUG) {
+                log(Log.INFO, "StealthRoot", "Mount filter enabled for $packageName")
+            }
         }
         if (config.hideMapsEntries) {
             guarded("maps filter") { MapsHider.installHooks(this) }
+            if (BuildConfig.DEBUG) {
+                log(Log.INFO, "StealthRoot", "Maps filter enabled for $packageName")
+            }
         }
         // nativeMountHiding has nothing to install here - it's read independently by the Zygisk
-        // companion (see cpp/companion.cpp), which has its own root-level copy of this same
+        // companion (see ui/NativeCompanionInstaller.kt), which has its own root-level copy of this same
         // per-app config. If the companion isn't installed (see ui/NativeCompanionInstaller.kt),
         // this flag simply has no effect.
 

@@ -53,7 +53,8 @@ class HideRules(
 
     fun isHidden(rawPath: String?): Boolean {
         if (rawPath == null || rawPath.length < 2 || rawPath[0] != '/') return false
-        val p = normalize(rawPath)
+        // Normalize sdcard root aliases so /sdcard/foo and /storage/emulated/0/foo match the same hidden paths
+        val p = normalizeSdcardPath(normalize(rawPath))
 
         // 1. su binaries / custom user-added paths
         if (p in normalizedFixedPaths) return true
@@ -151,6 +152,18 @@ class HideRules(
             "/sdcard", "/storage/self/primary", "/mnt/sdcard", "/mnt/user/0/primary",
             "/mnt/runtime/default/emulated/0", "/mnt/runtime/read/emulated/0", "/mnt/runtime/write/emulated/0",
         )
+        // Normalized roots map all known /sdcard aliases to canonical forms so that
+        // hiding a folder under one alias automatically hides it under any other alias.
+        private val NORMALIZED_SDCARD_ROOTS = setOf(
+            "/sdcard",
+            "/storage/self/primary",
+            "/mnt/sdcard",
+            "/mnt/user/0/primary",
+            "/mnt/runtime/default/emulated/0",
+            "/mnt/runtime/read/emulated/0",
+            "/mnt/runtime/write/emulated/0",
+            "/storage/emulated/0",
+        )
         /** Roots followed by a numeric user id. */
         private val USER_ROOTS = arrayOf("/storage/emulated/", "/data/media/")
 
@@ -213,6 +226,20 @@ class HideRules(
             val sb = StringBuilder()
             for (s in stack) sb.append('/').append(s)
             return sb.toString()
+        }
+
+        /** Normalize a path, collapsing sdcard root aliases to the canonical /storage/emulated/0 form. */
+        private fun normalizeSdcardPath(p: String): String {
+            // Try each known sdcard root; if the path starts with one, replace it with /storage/emulated/0
+            for (root in NORMALIZED_SDCARD_ROOTS) {
+                if (p.startsWith(root)) {
+                    val suffix = p.substring(root.length)
+                    // Ensure suffix starts with / or is empty
+                    val normalizedSuffix = if (suffix.isEmpty()) "" else if (suffix.startsWith("/")) suffix else "/" + suffix
+                    return "/storage/emulated/0" + normalizedSuffix
+                }
+            }
+            return p
         }
     }
 }

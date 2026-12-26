@@ -9,6 +9,8 @@ import java.io.FileFilter
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FilenameFilter
+import java.nio.file.Files
+import java.nio.file.Paths
 
 object FileHider {
 
@@ -24,6 +26,7 @@ object FileHider {
     ) {
         if (rules.isEmpty()) return
 
+        // --- java.io.File methods (boot classloader classes) ---
         for (methodName in listOf("exists", "canExecute", "canRead", "canWrite", "isFile", "isDirectory")) {
             val method = File::class.java.getDeclaredMethod(methodName)
             module.hook(method).intercept { chain ->
@@ -40,6 +43,7 @@ object FileHider {
             }
         }
 
+        // --- java.io.File listing methods ---
         val listNoArg = File::class.java.getDeclaredMethod("list")
         module.hook(listNoArg).intercept { chain ->
             val file = chain.thisObject as File
@@ -85,6 +89,7 @@ object FileHider {
             original?.filterNot { entry -> rules.isHidden(entry.absolutePath) }?.toTypedArray()
         }
 
+        // --- FileInputStream constructors (hidden paths become FileNotFoundException) ---
         for (ctor in FileInputStream::class.java.declaredConstructors) {
             val params = ctor.parameterTypes
             if (params.size == 1 && (params[0] == String::class.java || params[0] == File::class.java)) {
@@ -103,6 +108,7 @@ object FileHider {
             }
         }
 
+        // --- libcore.io.Linux native methods (stat, access, open) ---
         val linuxClass = try {
             Class.forName("libcore.io.Linux", false, classLoader)
         } catch (_: ClassNotFoundException) {
@@ -122,6 +128,70 @@ object FileHider {
                     chain.proceed()
                 }
             }
+        }
+
+        // --- NEW: java.nio.file.Files methods (modern Kotlin/Java NIO) ---
+        // Hook static Files methods that Kotlin 1.4+ and modern Android apps use
+        try {
+            val filesClass = Class.forName("java.nio.file.Files", false, classLoader)
+            if (filesClass != null) {
+                // Hook exists(Path) - return false if path is hidden
+                hookMethodOnClass(filesClass, "exists", setOf(Paths::class.java), rules, module) { path ->
+                    if (rules.isHidden(path)) false else chain.proceed() as Boolean
+                }
+                // Hook isDirectory(Path) - return false if path is hidden
+                hookMethodOnClass(filesClass, "isDirectory", setOf(Paths::class.java), rules, module) { path ->
+                    if (rules.isHidden(path)) false else chain.proceed() as Boolean
+                }
+                // Hook isRegularFile(Path) - return false if path is hidden
+                hookMethodOnClass(filesClass, "isRegularFile", setOf(Paths::class.java), rules, module) { path ->
+                    if (rules.isHidden(path)) false else chain.proceed() as Boolean
+                }
+                // Hook newDirectoryStream(Path) - filter hidden entries
+                val newDirStreamMethod = filesClass.getDeclaredMethod("newDirectoryStream", Paths::class.java)
+                module.hook(newDirStreamMethod).intercept { chain ->
+                    val path = chain.getArg(0) as? java.nio.file.Path
+                    if (path != null && rules.isHidden(path.toString())) {
+                        // Return empty stream so no entries are visible
+                        java.util.Collections.emptyList() as java.util.List<java.nio.file.FileSystemObject>
+                    } else {
+                        chain.proceed()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            HookUtils.log(module, "FileHider", "Could not hook java.nio.file.Files: ${e.message}")
+        }
+    }
+
+    /** Helper to hook a static method on a class that takes a Path and returns Boolean. */
+    private fun hookMethodOnClass(
+        clazz: Class<*>,
+        methodName: String,
+        paramTypes: Class<*>[],
+        rules: HideRules,
+        module: XposedInterface,
+        handler: (String) -> Boolean
+    ) {
+        try {
+            val method = clazz.getDeclaredMethod(methodName, *paramTypes)
+            module.hook(method).intercept { chain ->
+                val path = chain.getArg(0) as? java.nio.file.Path
+                val stringPath = path?.toString() ?: ""
+                try {
+                    if (rules.isHidden(stringPath)) {
+                        // Return false for Boolean-returning methods when path is hidden
+                        false
+                    } else {
+                        chain.proceed() as Boolean
+                    }
+                } catch (e: Exception) {
+                    HookUtils.log(module, "FileHider", "Error in $methodName handler: ${e.message}")
+                    chain.proceed() as Boolean
+                }
+            }
+        } catch (e: Exception) {
+            HookUtils.log(module, "FileHider", "Failed to hook $methodName on ${clazz.name}: ${e.message}")
         }
     }
 }
