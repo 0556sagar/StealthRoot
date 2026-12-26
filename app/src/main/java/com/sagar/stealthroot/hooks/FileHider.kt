@@ -136,17 +136,16 @@ object FileHider {
             val filesClass = Class.forName("java.nio.file.Files", false, classLoader)
             if (filesClass != null) {
                 // Hook exists(Path) - return false if path is hidden
-                hookMethodOnClass(filesClass, "exists", setOf(Paths::class.java), rules, module) { path ->
+                hookMethodOnClass(filesClass, "exists", arrayOf(Paths::class.java), rules, module) { path ->
                     if (rules.isHidden(path)) false else chain.proceed() as Boolean
                 }
                 // Hook isDirectory(Path) - return false if path is hidden
-                hookMethodOnClass(filesClass, "isDirectory", setOf(Paths::class.java), rules, module) { path ->
+                hookMethodOnClass(filesClass, "isDirectory", arrayOf(Paths::class.java), rules, module) { path ->
                     if (rules.isHidden(path)) false else chain.proceed() as Boolean
                 }
                 // Hook isRegularFile(Path) - return false if path is hidden
-                hookMethodOnClass(filesClass, "isRegularFile", setOf(Paths::class.java), rules, module) { path ->
+                hookMethodOnClass(filesClass, "isRegularFile", arrayOf(Paths::class.java), rules, module) { path ->
                     if (rules.isHidden(path)) false else chain.proceed() as Boolean
-                }
                 // Hook newDirectoryStream(Path) - filter hidden entries
                 val newDirStreamMethod = filesClass.getDeclaredMethod("newDirectoryStream", Paths::class.java)
                 module.hook(newDirStreamMethod).intercept { chain ->

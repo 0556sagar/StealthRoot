@@ -209,6 +209,12 @@ class HideRules(
             return normalize(raw)
         }
 
+        /** Get the normalized fixed paths set. */
+        fun getNormalizedFixedPaths(): Set<String> = normalizedFixedPaths
+
+        /** Get the hidden apps set. */
+        fun getHiddenApps(): Set<String> = hiddenApps
+
         /** Collapses "//", "/./", "/../" and trailing slashes; always keeps a leading "/". */
         fun normalize(path: String): String {
             if (path.indexOf("/.") < 0 && path.indexOf("//") < 0 && !(path.length > 1 && path.endsWith("/"))) {
